@@ -1,8 +1,8 @@
 {
   "name": "solar-drift",
   "private": true,
-  "version": "1.0.0",
-  "description": "An orbital arcade game. Draw a loop, cross your wake, capture the suns inside.",
+  "version": "2.0.0",
+  "description": "A flying game with real gravity that shows you the line you missed.",
   "license": "MIT",
   "engines": {
     "node": ">=20.19"

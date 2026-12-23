@@ -154,6 +154,7 @@ function startRun(from: Run, rival: Ghost | null, waiting = false): void {
   analysis.reset(); clearMarks(); score.begin()
   enterSystem(); if (waiting) fade = 0
   aimCamera(0, !waiting || W <= 760); layoutFor(); updateHud(true); canvas.focus({ preventScroll: true })
+  if (run.phase === 'draft') openDraft()
 }
 
 function rivalFor(seed: number): Ghost {
@@ -163,7 +164,9 @@ function rivalFor(seed: number): Ghost {
 function flySky(seed: number, rival = rivalFor(seed)): void { startRun(new Run(seed), rival) }
 
 function takeOver(source: { seed: number; log: readonly number[] }, at: number, original: string | null): void {
-  const from = refly(source.seed, source.log, at)
+  let from = refly(source.seed, source.log, at)
+  // The last instant of a run is no place to start from. Give them ten seconds.
+  if (from.phase === 'over') from = refly(source.seed, source.log, Math.max(0, at - 600))
   from.step(FORK)
   startRun(from, original ? new Ghost(source.seed, 'the first flight', original) : null, from.phase === 'flying')
 }
@@ -471,7 +474,7 @@ function compose(dt: number, stepping: boolean): Frame {
 let beamSide = 0, budget = 0, frames = 0
 /** Main-thread milliseconds per frame, kept for the performance check in the README. */
 const cost = { frames: 0, total: 0, worst: 0 }
-Object.assign(window, { solarDrift: { cost } })
+Object.assign(window, { solarDrift: { cost, get run() { return run }, get mode() { return mode } } })
 
 function frame(t: number): void {
   requestAnimationFrame(frame)

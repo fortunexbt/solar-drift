@@ -60,7 +60,7 @@ Strip any that a tool adds before it lands.
 
 ## Working on Solar Drift
 
-Commands: `npm ci`, `npm run dev`, `npm run check` (types, tests, build). `node scripts/measure.ts 20` reruns the study in the README and `node scripts/opening.ts` rebakes the title flight.
+Commands: `npm ci`, `npm run dev`, `npm run check` (types, tests, build), `npm run test:browser` (drives the build in Chromium and WebKit, needs Node 24 and `npx playwright install`). `node scripts/measure.ts 20` reruns the study in the README and `node scripts/opening.ts` rebakes the title flight.
 
 **The simulation must stay bit-identical in every browser.** Shared links, saved bests and the missed-line search all replay inputs and expect the same floats. In `src/sim/` outside `stars.ts`, `pilot.ts` and `analyst.ts`:
 

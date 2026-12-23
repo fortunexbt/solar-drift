@@ -59,7 +59,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #brief-keys { margin-top: 12px; color: var(--quiet); font-size: 15px; }
 kbd { font: inherit; font-weight: 700; color: var(--k5800); }
 
-#say { position: fixed; left: 50%; bottom: calc(var(--pad) + var(--safe-b)); transform: translateX(-50%); font-weight: 600; font-size: 18px; text-shadow: 0 0 8px #000, 0 0 3px #000; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+#say { position: fixed; left: 50%; bottom: calc(var(--pad) + var(--safe-b)); transform: translateX(-50%); font-weight: 600; font-size: 18px; text-shadow: 0 0 8px #000, 0 0 3px #000; opacity: 0; transition: opacity .25s; pointer-events: none; width: min(92vw, 620px); text-align: center; text-wrap: balance; }
 #say.on { opacity: 1; transition-duration: .06s; }
 
 #pads { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr .82fr 1fr; padding: 0 calc(10px + var(--safe-r)) calc(12px + var(--safe-b)) calc(10px + var(--safe-l)); gap: 8px; }

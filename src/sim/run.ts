@@ -72,6 +72,9 @@ export class Run {
   time = 0
   total = 0
   safe = 0
+  /** Fastest coast, as a multiple of what the engine alone holds, and the system it happened in. */
+  sling = { times: 1, depth: 0 }
+  private coasting = 0
   grazing = 0
   surging = false
   turn = 0
@@ -174,6 +177,9 @@ export class Run {
     s.x += s.vx * h; s.y += s.vy * h
     this.push(s.vx, s.vy, h / 2)
 
+    // Speed counts as a slingshot once surge has worn off and the ship is clear of whatever threw it.
+    this.coasting = this.surging ? 0 : this.coasting + h
+    if (this.coasting > 1.5 && len(this.acc.x, this.acc.y) < 60) { const times = this.speed / t.cruise; if (times > this.sling.times) this.sling = { times, depth: this.depth } }
     this.touch(events)
     this.driftWake(events)
     if (len(s.x - this.lastX, s.y - this.lastY) >= 4) this.lay(events)

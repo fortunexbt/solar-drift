@@ -80,7 +80,7 @@ There's one shared sky a day, seeded by the date in UTC. Your best run on a sky 
 - The sky around the hole is ray traced along light paths in Schwarzschild's metric, and its disc is brighter on the side coming toward you.
 - Star colours are Planck's law through the CIE 1931 eye response, tested against illuminant A and the 6500 K point. The interface takes its colours from the same function.
 
-What isn't: the distances, and the sizes and brightness of stars, which I compressed so a red dwarf and a blue star fit one screen. The blast that follows the red giant is drawn, not simulated.
+The distances aren't real. I also compressed the sizes and brightness of stars so a red dwarf and a blue star fit one screen. The blast that follows the red giant is drawn, not simulated.
 
 ## Run it
 

@@ -342,7 +342,11 @@ function finish(): void {
   const rival = ghost?.done && !branched ? ghost : null, gap = rival ? run.light - rival.run.light : 0
   $('verdict').textContent = branched ? `You took this flight over at ${clock(forkTime(run.log))}, so it isn’t kept as a best.${old ? ` Your best here is ${num(old)}.` : ''}`
     : record!.ever && store.flights > 1 ? 'Your best run on any sky.' : rival ? (gap > 0 ? `You beat ${rival.name} by ${num(gap)}.` : `${rival.name[0].toUpperCase()}${rival.name.slice(1)} made ${num(rival.run.light)}.`) : record!.sky ? 'Your best on this sky.' : ''
-  $('carried').textContent = run.perks.length ? `You carried ${new Intl.ListFormat('en').format(run.perks.map(p => PERKS[p].name))}.` : ''
+  const facts = [
+    run.sling.times > 1.12 ? `Your best slingshot was in the ${SYSTEMS[run.splits[run.sling.depth].kind].name.toLowerCase()}, leaving ${Math.round((run.sling.times - 1) * 100)}% faster than your engine flies.` : '',
+    run.perks.length ? `You carried ${new Intl.ListFormat('en').format(run.perks.map(p => PERKS[p].name))}.` : '',
+  ]
+  $('carried').textContent = facts.filter(Boolean).join(' ')
   document.body.dataset.fingerprint = fingerprint(run)
   picked = run.splits.reduce((b, s, i) => s.light > run.splits[b].light ? i : b, 0); touchedStrip = false
   layoutFor(); drawStrip(); drawResult(); $('again').focus({ preventScroll: true })

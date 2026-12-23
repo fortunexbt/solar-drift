@@ -7,17 +7,22 @@ import { EDGE, FUSE, GIANT_R0, GIANT_R1, LIGHT_CYLINDER, type System, buildSyste
 export const TICK = 1 / 120
 /** One input is held for two ticks, so input is sampled 60 times a second. */
 export const HOLD = 2
-/** Inputs 0 to 17 are nine rudder positions times surge. 18 to 20 take an offered upgrade and 21 takes none. */
-export const PICK = 18, SKIP = 21
+/**
+ * Inputs 0 to 17 are nine rudder positions times surge. 18 to 20 take an offered upgrade and 21 takes none. 22 does
+ * nothing in flight: it marks where somebody took over a recorded run.
+ */
+export const PICK = 18, SKIP = 21, FORK = 22
 export function symbol(turn: number, surge: boolean): number {
   return Math.max(-4, Math.min(4, Math.round(turn * 4))) + 4 + (surge ? 9 : 0)
 }
+/** Ticks between nudges of the wake. It moves a unit or so a second, so 15 times a second is smooth. */
+const DRIFT_EVERY = 8
 export const NEUTRAL = 4
 export const START_CLOCK = 60, MAX_CLOCK = 90, MAX_CHAIN = 9
 
 export interface WakePoint extends Point { t: number; v: number }
 export interface Catch {
-  depth: number; loop: Point[]; suns: { x: number; y: number; r: number; temp: number; mass: number; light: number }[]
+  depth: number; time: number; loop: Point[]; suns: { x: number; y: number; r: number; temp: number; mass: number; light: number; gift: number }[]
   round: number; area: number; light: number; chain: number; hole: boolean; seconds: number
 }
 export type RunEvent =
@@ -80,6 +85,19 @@ export class Run {
 
   constructor(seed: number) { this.seed = seed; this.enter() }
 
+  /** An independent copy that will fly on exactly as this one would. Shares only finished records. */
+  clone(): Run {
+    const c = Object.create(Run.prototype) as Run
+    Object.assign(c, this)
+    const w = c as unknown as { log: number[]; acc: Point }
+    w.log = [...this.log]; w.acc = { x: 0, y: 0 }
+    c.system = { ...this.system, bodies: this.system.bodies.map(b => ({ ...b })) }
+    c.ship = { ...this.ship }; c.wake = this.wake.map(p => ({ ...p })); c.tuning = { ...this.tuning }
+    c.perks = [...this.perks]; c.offers = [...this.offers]; c.catches = [...this.catches]
+    c.splits = this.splits.map(q => ({ ...q })); c.paths = [...this.paths]; c.paths[this.depth] = [...this.paths[this.depth]]
+    return c
+  }
+
   get prey(): Body[] { return this.system.bodies.filter(b => b.light > 0) }
   get speed(): number { return len(this.ship.vx, this.ship.vy) }
   get hole(): Body | undefined { return this.system.bodies.find(b => b.kind === 'hole') }
@@ -110,6 +128,7 @@ export class Run {
   /** Consumes one input. Neutral input before launch, and choices at the wrong moment, are ignored and not logged. */
   step(input: number): RunEvent[] {
     if (this.phase === 'over') return []
+    if (input === FORK) { if (this.log.length) this.log.push(input); return [] }
     if (this.phase === 'draft') {
       const n = input - PICK
       if (input !== SKIP && !(n >= 0 && n < this.offers.length)) return []
@@ -126,6 +145,7 @@ export class Run {
     this.log.push(input)
     this.turn = (input % 9 - 4) / 4
     const events: RunEvent[] = []
+    for (const b of [this.ship, ...this.system.bodies]) { b.px = b.x; b.py = b.y }
     for (let i = 0; i < HOLD && this.phase === 'flying'; i++) this.tick(input >= 9, events)
     return events
   }
@@ -145,7 +165,6 @@ export class Run {
 
     // The rudder turns the velocity without changing its size, so it does no work. Only the engine, bleed and gravity
     // change speed. The rotation is exact because cos² + sin² = 1 to within the series error.
-    s.px = s.x; s.py = s.y
     const a = this.turn * t.turn * h, c = dcos(a), n = dsin(a)
     let vx = s.vx * c - s.vy * n, vy = s.vx * n + s.vy * c
     const v = len(vx, vy) || 1, goal = t.cruise * (this.surging ? t.surge : 1)
@@ -234,14 +253,14 @@ export class Run {
     let old = 0
     while (old < w.length && this.time - w[old].t > life) old++
     if (old) w.splice(0, old)
-    if (this.tickCount % 4 === 0) {
-      const k = this.tuning.wakeDrift * .035 * TICK * 4, g = this.acc, hole = this.hole
+    if (this.tickCount % DRIFT_EVERY === 0) {
+      const k = this.tuning.wakeDrift * .035 * TICK * DRIFT_EVERY, g = this.acc, hole = this.hole
       for (const p of w) {
         field(sys.bodies, p.x, p.y, g)
         const a = len(g.x, g.y), cap = a > 900 ? 900 / a : 1
         p.x += g.x * k * cap; p.y += g.y * k * cap
         if (hole) {
-          const dx = p.x - hole.x, dy = p.y - hole.y, r = Math.max(len(dx, dy), RS), swirl = 5200 * this.tuning.wakeDrift / (r * r) * TICK * 4
+          const dx = p.x - hole.x, dy = p.y - hole.y, r = Math.max(len(dx, dy), RS), swirl = 5200 * this.tuning.wakeDrift / (r * r) * TICK * DRIFT_EVERY
           p.x -= dy * swirl / 8; p.y += dx * swirl / 8
         }
       }
@@ -254,7 +273,7 @@ export class Run {
     }
     if (this.blast > 0) for (let i = w.length - 1; i > cut; i--) if (Math.abs(len(w[i].x, w[i].y) - this.blast) < 6) { cut = i; by = 'blast' }
     for (const b of sys.bodies) {
-      if (b.kind !== 'comet') continue
+      if (b.kind !== 'comet' || this.tickCount % 2) continue
       // Two ticks of travel, so a comet can't slip between samples.
       const from = { x: b.x - b.vx * TICK * 2, y: b.y - b.vy * TICK * 2 }
       for (let i = w.length - 2; i > cut; i--) if (crossing(from, b, w[i], w[i + 1])) { cut = i; by = 'comet' }
@@ -268,6 +287,8 @@ export class Run {
     if (w.length > 14 && !this.safe) {
       const last = w[w.length - 1], nose = { x: s.x + s.vx / v * 6, y: s.y + s.vy / v * 6 }
       for (let i = 0; i < w.length - 12; i++) {
+        // Neighbouring points are never more than about 10 apart, so anything further off can't cross.
+        if (Math.abs(w[i].x - s.x) > 24 || Math.abs(w[i].y - s.y) > 24) continue
         const at = crossing(last, nose, w[i], w[i + 1])
         if (!at) continue
         const loop = [at, ...w.slice(i + 1).map(p => ({ x: p.x, y: p.y }))], area = Math.abs(signedArea(loop))
@@ -296,8 +317,8 @@ export class Run {
     const sp = this.split
     sp.light += pay; sp.loops++; sp.suns += many
     const record: Catch = {
-      depth: this.depth, loop, round, area, light: pay, chain: this.chain, hole: holed, seconds,
-      suns: caught.map(b => ({ x: b.x, y: b.y, r: b.r, temp: b.temp, mass: b.mass, light: b.light })),
+      depth: this.depth, time: this.time, loop, round, area, light: pay, chain: this.chain, hole: holed, seconds,
+      suns: caught.map(b => ({ x: b.x, y: b.y, r: b.r, temp: b.temp, mass: b.mass, light: b.light, gift: b.gift })),
     }
     this.catches.push(record)
     for (const b of caught) if (b.gift >= 0 && !this.perks.includes(b.gift)) this.offers.push(b.gift)

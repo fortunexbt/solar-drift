@@ -7,7 +7,7 @@ export interface StarClass { name: string; mass: number; temp: number; radius: n
  * Main-sequence stars. Temperatures are the usual ones for each spectral type. Pull is linear in mass. Two things are
  * compressed so a screen can hold them: drawn radius goes as mass^0.45 instead of about mass^0.8, and light as
  * mass^0.875, the fourth root of the mass-luminosity relation L = M^3.5. The numbers are written out because the
- * simulation can't call Math.pow and stay identical between browsers. stars.test.ts holds them to those laws.
+ * simulation can't call Math.pow and stay identical between browsers. physics.test.ts holds them to those laws.
  */
 export const CLASSES: readonly StarClass[] = [
   { name: 'M2', mass: .45, temp: 3500, radius: 11.9, light: 50 },

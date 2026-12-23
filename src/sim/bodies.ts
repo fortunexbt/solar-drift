@@ -5,7 +5,7 @@ export type Kind = 'star' | 'giant' | 'dwarf' | 'pulsar' | 'comet' | 'hole'
 export interface Body {
   id: number; kind: Kind
   x: number; y: number; vx: number; vy: number
-  /** Position one tick ago, for drawing between ticks. */
+  /** Position before the last input step, for drawing between steps. */
   px: number; py: number
   mass: number; gm: number; r: number; temp: number; light: number
   /** Ids of the bodies whose pull moves this one. Empty means it stays put. */
@@ -46,7 +46,6 @@ export function moveBodies(bodies: Body[], h: number): void {
       if (b.drag) { b.vx -= b.vx * b.drag * dt; b.vy -= b.vy * b.drag * dt }
     }
   }
-  for (const b of bodies) { b.px = b.x; b.py = b.y }
   kick(h / 2)
   for (const b of bodies) { b.x += b.vx * h; b.y += b.vy * h }
   kick(h / 2)

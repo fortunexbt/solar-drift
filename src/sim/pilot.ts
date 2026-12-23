@@ -3,7 +3,7 @@ import type { Point } from './geometry.ts'
 import { NEUTRAL, PICK, Run, SKIP, field, lightFor, symbol } from './run.ts'
 import { EDGE, LIGHT_CYLINDER } from './systems.ts'
 
-interface Plan { ids: number[]; r: number; way: 1 | -1; until: number; x: number; y: number }
+export interface Plan { ids: number[]; r: number; way: 1 | -1; until: number; x: number; y: number; value: number }
 const angle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI))
 
 /**
@@ -12,15 +12,22 @@ const angle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI))
  * state a player sees and answers with the same inputs, so its runs are ordinary replays.
  */
 export class Pilot {
-  private plan: Plan | null = null
+  private plan: Plan | null
   private known = -1
+
+  /** Given a plan, flies that one first and then goes back to choosing for itself. */
+  constructor(first: Plan | null = null) { this.plan = first }
+
+  /** Commits to a plan now. */
+  take(plan: Plan, run: Run): void { this.plan = plan; this.known = run.system.bodies.length }
 
   input(run: Run): number {
     if (run.phase === 'draft') return run.offers.length ? PICK : SKIP
     if (run.phase === 'over') return NEUTRAL
     const alive = run.system.bodies.length
+    if (this.plan && this.known < 0) this.known = alive
     if (!this.plan || alive !== this.known || run.time > this.plan.until || !this.plan.ids.every(id => run.system.bodies.some(b => b.id === id))) {
-      this.known = alive; this.plan = this.choose(run)
+      this.known = alive; this.plan = this.plans(run)[0] ?? null
     }
     return this.steer(run)
   }
@@ -35,13 +42,14 @@ export class Pilot {
     return c
   }
 
-  private choose(run: Run): Plan | null {
+  /** Every loop worth trying from here, best estimate first. */
+  plans(run: Run): Plan[] {
     const s = run.ship, speed = Math.max(run.speed, run.tuning.cruise), least = run.tuning.cruise / run.tuning.turn * 1.12
     // Where everything will be in a second and a half, roughly when a loop is half done.
     const later = run.system.bodies.map(b => ({ ...b }))
     if (later.some(b => b.vx || b.vy)) for (let i = 0; i < 45; i++) moveBodies(later, 1 / 30)
     const prey = later.filter(b => b.light > 0), rest = later
-    let best: Plan | null = null, top = -Infinity
+    const found: Plan[] = []
     const consider = (set: Body[]) => {
       const c = this.circle(set)
       const r = Math.max(least, ...set.map(b => Math.hypot(b.x - c.x, b.y - c.y) + b.r + 20))
@@ -61,11 +69,8 @@ export class Pilot {
       const heading = Math.atan2(s.vy, s.vx), to = Math.atan2(c.y - s.y, c.x - s.x)
       const back = d > r ? Math.abs(angle(to - heading)) / run.tuning.turn : 0
       const value = (pay + 130 * inside.length) / (away + lap + back + .4) * (bad ? .35 : 1) * this.patience(run, set, c, r, away + back, lap)
-      if (value > top) {
-        top = value
-        const side = (c.x - s.x) * s.vy - (c.y - s.y) * s.vx
-        best = { ids: set.map(b => b.id), r, way: side > 0 ? 1 : -1, until: run.time + away + back + lap * 1.6 + 1, x: c.x, y: c.y }
-      }
+      const side = (c.x - s.x) * s.vy - (c.y - s.y) * s.vx, until = run.time + away + back + lap * 1.6 + 1
+      if (value > 0) found.push({ ids: set.map(b => b.id), r, way: side > 0 ? 1 : -1, until, x: c.x, y: c.y, value })
     }
     for (let i = 0; i < prey.length; i++) {
       consider([prey[i]])
@@ -77,7 +82,7 @@ export class Pilot {
         }
       }
     }
-    return best
+    return found.sort((a, b) => b.value - a.value)
   }
 
   /** Marks down loops a beam would cut, and suns that something still orbits. */
@@ -121,7 +126,8 @@ export class Pilot {
     }
     const g = field(run.system.bodies, s.x, s.y, { x: 0, y: 0 }), bend = (s.vx * g.y - s.vy * g.x) * t.gravity / (v * v)
     const rate = plan && Math.abs(angle(want - heading)) < .5 ? plan.way * v / plan.r : 0
-    const input = symbol((angle(want - heading) * 7 + rate - bend) / t.turn, false)
+    const error = angle(want - heading), straight = !!plan && Math.abs(error) < .2 && Math.hypot(s.x - plan.x, s.y - plan.y) > plan.r * 2.4
+    const input = symbol((error * 7 + rate - bend) / t.turn, straight && run.charge > 25)
     return input === NEUTRAL && run.phase === 'ready' ? symbol(.25, false) : input
   }
 }

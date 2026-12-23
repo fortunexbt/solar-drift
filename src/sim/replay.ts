@@ -1,4 +1,4 @@
-import { Run } from './run.ts'
+import { FORK, Run } from './run.ts'
 
 /**
  * A replay is a seed and a list of symbols. Each byte holds a symbol in its top five bits and a repeat count of 1 to 7
@@ -41,7 +41,7 @@ export function decode(code: string): { seed: number; log: number[] } | null {
       n |= (b[i] & 127) << shift
       if (b[i] < 128) break
     }
-    if (symbol > 21 || log.length + n > MAX_SYMBOLS) return null
+    if (symbol > FORK || log.length + n > MAX_SYMBOLS) return null
     for (let k = 0; k < n; k++) log.push(symbol)
   }
   return seed && log.length ? { seed, log } : null

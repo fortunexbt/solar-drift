@@ -119,7 +119,7 @@ export function buildSystem(seed: number, depth: number): System {
     scatter([[3, 0], [4], [1, 1], [2]], 150, 340)
   }
   if (kind === 'giant') {
-    add('giant', 0, 0, 8, GIANT_R0, 3400, 617); system.fuse = FUSE
+    add('giant', 0, 0, 8, GIANT_R0, 2950, 617); system.fuse = FUSE
     scatter([[0, 1], [4], [2, 0], [1]], 235, 370)
   }
   if (kind === 'hole') {

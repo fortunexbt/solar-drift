@@ -36,8 +36,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #name { position: absolute; left: calc(var(--pad) - .04em); bottom: calc(var(--pad) + var(--safe-b) + 208px); font: clamp(64px, 15.2vw, 270px)/.8 'Drift Title', sans-serif; font-weight: 900; letter-spacing: -.045em; color: #55565c; }
 #name span { display: block; }
 .lit #name { color: transparent; }
-#pitch { position: absolute; left: var(--pad); bottom: calc(var(--pad) + var(--safe-b)); width: min(560px, calc(100vw - 2 * var(--pad))); }
-#premise { font-size: 21px; line-height: 1.35; margin-bottom: 20px; text-wrap: pretty; text-shadow: 0 0 12px #000; }
+#pitch { position: absolute; left: var(--pad); bottom: calc(var(--pad) + var(--safe-b)); width: min(680px, calc(100vw - 2 * var(--pad))); }
+#premise { max-width: 560px; font-size: 21px; line-height: 1.35; margin-bottom: 20px; text-wrap: pretty; text-shadow: 0 0 12px #000; }
 #title-note { margin-top: 14px; min-height: 1.45em; color: var(--quiet); font-size: 15px; text-shadow: 0 0 8px #000; }
 
 #hud { position: fixed; left: calc(var(--safe-l) + var(--pad)); top: calc(var(--safe-t) + var(--pad) - 6px); right: calc(var(--safe-r) + var(--pad)); pointer-events: none; text-shadow: 0 0 10px #000; }

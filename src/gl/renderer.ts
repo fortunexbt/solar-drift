@@ -53,6 +53,8 @@ export class Renderer {
   private back: Target | null = null
   private scene: Target | null = null
   private mips: Target[] = []
+  /** Only what gives off light, small and very blurred. It lights the dust, the name and the ship. */
+  private lamps: Target[] = []
   private title: WebGLTexture
   private titleBox: Box = { x: 0, y: 0, w: 1, h: 1 }
   private sparks: Spark[] = []
@@ -90,9 +92,11 @@ export class Renderer {
     if (w === this.width && h === this.height && this.scene) return
     const canvas = this.gl.canvas as HTMLCanvasElement
     this.width = canvas.width = w; this.height = canvas.height = h
-    for (const t of [this.back, this.scene, ...this.mips]) this.dev.free(t)
+    for (const t of [this.back, this.scene, ...this.mips, ...this.lamps]) this.dev.free(t)
     this.back = this.dev.target(w, h); this.scene = this.dev.target(w, h); this.mips = []
     for (let i = 0, mw = w, mh = h; i < 6; i++) { mw = Math.max(2, mw >> 1); mh = Math.max(2, mh >> 1); this.mips.push(this.dev.target(mw, mh)) }
+    this.lamps = []
+    for (let i = 0, mw = Math.ceil(cssW / 6), mh = Math.ceil(cssH / 6); i < 5; i++) { this.lamps.push(this.dev.target(Math.max(2, mw), Math.max(2, mh))); mw = Math.ceil(mw / 2); mh = Math.ceil(mh / 2) }
   }
 
   /** Takes a drawing of the title in white on clear. Its place is in CSS pixels. */
@@ -168,17 +172,23 @@ export class Renderer {
       this.screen()
     }
 
+    this.advance(f.dt)
+    this.lightPass(f, lerp)
+
     // Sky first. With a hole in it, the sky goes to its own buffer and comes back bent.
     dev.into(hole ? this.back : this.scene, this.width, this.height)
     this.common(p.sky, f)
     dev.bind(p.sky, 'uNebula', 1, this.nebula.tex)
-    dev.bind(p.sky, 'uLight', 2, this.mips[4].tex)
+    dev.bind(p.sky, 'uLight', 2, this.lamps[1].tex)
     dev.bind(p.sky, 'uTitle', 3, this.title)
     gl.uniform1f(p.sky.at('uSeed'), f.seed % 613)
     gl.uniform1f(p.sky.at('uStars'), f.kind === 'hole' ? 1.5 : 1)
     gl.uniform4f(p.sky.at('uTitleBox'), this.titleBox.x, this.titleBox.y, this.titleBox.w, this.titleBox.h)
     gl.uniform1f(p.sky.at('uTitleOn'), f.title)
     gl.uniform1f(p.sky.at('uPx'), this.px)
+    const lamp = new Float32Array(48); let lamps = 0
+    for (const b of f.bodies) if (b.temp && b.kind !== 'comet' && lamps < 12) lamp.set([lerp(b.px, b.x), lerp(b.py, b.y), b.r * b.r * (b.temp > 20000 ? 9 : 1.6), b.temp], lamps++ * 4)
+    gl.uniform4fv(p.sky.at('uLamp'), lamp); gl.uniform1i(p.sky.at('uLamps'), lamps)
     this.screen()
     if (hole) {
       dev.into(this.scene, this.width, this.height)
@@ -197,9 +207,9 @@ export class Renderer {
     this.drawSparks(f)
     if (f.ship) {
       const s = f.ship, v = Math.hypot(s.vx, s.vy) || 1, q = this.shipQuad
-      q.clear(); q.push(s.x, s.y, 9.5, 5, 6500, s.charge, 0, s.surging ? 1 : 0, s.vx / v, s.vy / v, Math.min(1, s.safe), 1)
+      q.clear(); q.push(s.x, s.y, 12, 5, 6500, s.charge, 0, s.surging ? 1 : 0, s.vx / v, s.vy / v, Math.min(1, s.safe), 1)
       this.common(p.ship, f)
-      dev.bind(p.ship, 'uLight', 2, this.mips[4].tex)
+      dev.bind(p.ship, 'uLight', 2, this.lamps[1].tex)
       q.use(); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1)
     }
     gl.disable(gl.BLEND)
@@ -214,6 +224,22 @@ export class Renderer {
     const k = f.camera.scale * this.px
     gl.uniform4f(p.final.at('uWarp'), .5 - f.camera.x * k / this.width, .5 + f.camera.y * k / this.height, f.blast * k, f.blast > 0 && !this.still ? 9 * this.px : 0)
     this.screen()
+  }
+
+  private advance(dt: number): void {
+    for (const c of this.collapses) c.age += dt
+    for (const e of this.embers) e.age += dt
+    this.collapses = this.collapses.filter(c => c.age < 1.1); this.embers = this.embers.filter(e => e.age < .7)
+  }
+
+  /** Lit surfaces must not light each other, or the picture runs away to white. So lights get a pass of their own. */
+  private lightPass(f: Frame, lerp: (a: number, b: number) => number): void {
+    const { gl, dev, lamps } = this, l = lamps[0]
+    dev.into(l, l.w, l.h); gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    this.drawBodies(f, lerp); this.drawRibbons(f); this.drawCollapseFill(f)
+    gl.disable(gl.BLEND)
+    this.blur(l, lamps.slice(1), 1.1)
   }
 
   private drawField(f: Frame): void {
@@ -265,7 +291,6 @@ export class Renderer {
   private drawCollapseFill(f: Frame): void {
     const { gl, p } = this
     for (const c of this.collapses) {
-      c.age += f.dt
       const k = Math.min(1, c.age / .5), e = 1 - k * k, q = this.fill
       if (k >= 1) continue
       q.clear()
@@ -275,7 +300,6 @@ export class Renderer {
       gl.uniform4f(p.fill.at('uColor'), t < 6000 ? 1 : .7, .72, t < 6000 ? .42 : 1, (this.still ? .12 : .34) * (.3 + k) * (1 - k * .4))
       q.use(); gl.drawArrays(gl.TRIANGLES, 0, q.count)
     }
-    this.collapses = this.collapses.filter(c => c.age < 1.1)
   }
 
   /** Writes a strip along points. Width and age come from callbacks so every ribbon shares one path. */
@@ -305,10 +329,8 @@ export class Renderer {
     }
     if (f.aim.length > 2) { const n = f.aim.length; this.strip(f.aim, () => Math.max(1.8, min), i => i / n, () => 1); this.ink(f, 2, .55) }
     for (const e of this.embers) {
-      e.age += f.dt
       this.strip(e.wake, () => 6 + e.age * 20, () => .55 + Math.min(.44, e.age * .6), () => .5); this.ink(f, 0, Math.max(0, 1 - e.age / .7))
     }
-    this.embers = this.embers.filter(e => e.age < .7)
     const w = f.wake
     if (w.length > 1) {
       const pts: Point[] = f.ship ? [...w, f.ship] : [...w], n = pts.length
@@ -329,9 +351,10 @@ export class Renderer {
   private drawFan(f: Frame, min: number): void {
     const fan = f.fan!, grow = this.still ? 1 : 1 - (1 - Math.min(1, f.fanAge / .9)) ** 3, leave = Math.min(1, Math.max(0, (f.fanLeft - f.fanAge) / .4))
     const points = (p: readonly number[]) => { const n = Math.max(2, Math.ceil(p.length / 2 * grow)), out: Point[] = []; for (let i = 0; i < n && i * 2 + 1 < p.length; i++) out.push({ x: p[i * 2], y: p[i * 2 + 1] }); return out }
-    for (const o of fan.options) if (!o.best) { this.strip(points(o.path), () => Math.max(2.6, min * 1.5), () => 0, () => 1); this.ink(f, 4, .42 * leave) }
+    for (const o of fan.options) if (!o.best) { this.strip(points(o.path), () => Math.max(1.9, min * 1.2), () => 0, () => 1); this.ink(f, 4, .26 * leave) }
+    if (fan.gain) { this.strip(points(fan.mine), () => Math.max(3, min * 2), () => 0, () => 1); this.ink(f, 5, 1.2 * leave) }
     const best = fan.options.find(o => o.best)
-    if (best) { const settle = this.still ? 1 : Math.min(1, Math.max(0, (f.fanAge - .7) / .5)); this.strip(points(best.path), () => 6.5, () => 0, () => 1); this.ink(f, 4, .42 * leave); this.ink(f, 3, settle * leave * .8) }
+    if (best) { const settle = this.still ? 1 : Math.min(1, Math.max(0, (f.fanAge - .7) / .5)); this.strip(points(best.path), () => 8, () => 0, () => 1); this.ink(f, 4, .3 * leave); this.ink(f, 3, settle * leave * 1.15) }
   }
 
   private drawSparks(f: Frame): void {
@@ -354,20 +377,22 @@ export class Renderer {
     q.use(); gl.drawArrays(gl.POINTS, 0, q.count)
   }
 
-  private bloom(): void {
-    const { gl, dev, p, mips } = this
+  private bloom(): void { this.blur(this.scene!, this.mips, .85) }
+  /** Halves the picture down a chain and adds it back up, which spreads light widely for little work. */
+  private blur(source: Target, chain: Target[], gain: number): void {
+    const { gl, dev, p } = this
     gl.useProgram(p.down.id)
-    let from: Target = this.scene!
-    mips.forEach((m, i) => {
+    let from = source
+    chain.forEach((m, i) => {
       dev.into(m, m.w, m.h); dev.bind(p.down, 'uTex', 0, from.tex)
       gl.uniform2f(p.down.at('uTexel'), 1 / from.w, 1 / from.h); gl.uniform1f(p.down.at('uFirst'), i ? 0 : 1)
       this.screen(); from = m
     })
     gl.useProgram(p.up.id); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE)
-    for (let i = mips.length - 1; i > 0; i--) {
-      const a = mips[i], b = mips[i - 1]
+    for (let i = chain.length - 1; i > 0; i--) {
+      const a = chain[i], b = chain[i - 1]
       dev.into(b, b.w, b.h); dev.bind(p.up, 'uTex', 0, a.tex)
-      gl.uniform2f(p.up.at('uTexel'), 1 / a.w, 1 / a.h); gl.uniform1f(p.up.at('uGain'), .85)
+      gl.uniform2f(p.up.at('uTexel'), 1 / a.w, 1 / a.h); gl.uniform1f(p.up.at('uGain'), gain)
       this.screen()
     }
     gl.disable(gl.BLEND)

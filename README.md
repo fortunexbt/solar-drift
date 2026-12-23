@@ -23,7 +23,13 @@ A suggested line is itself a recorded run, so the claim is checkable. The tests 
 
 I measured it on 60 runs by synthetic pilots of three strengths, 20 skies each, on 23 December 2026. `node scripts/measure.ts 20` repeats it.
 
-MEASURED
+| Pilot | Median light | Moments where a better line was found | Biggest miss, against the run's light | Still better with shaky hands |
+| --- | --- | --- | --- | --- |
+| Beginner: 0.15 s late, 20% off, picks among 4 plans | 1,839 | 241 of 278 (87%) | 139% | 84% of flights |
+| Practised: 0.1 s late, 15% off, picks among 3 plans | 11,755 | 380 of 577 (66%) | 47% | 69% of flights |
+| Autopilot: exact, always takes its first plan | 27,955 | 313 of 776 (40%) | 39% | 43% of flights |
+
+All 934 suggested tapes reproduced the exact gain when flown cold. The better you fly, the less it finds and the more precise its suggestions get. For the autopilot's own runs, more than half the shaky flights of the top suggestion failed, so for a strong run read the "times out of 8" before you believe the line. Analysis took 0.9 to 2.2 seconds of CPU a run, in a worker, while the run was still going.
 
 Synthetic pilots aren't people. The search also only considers near-circular loops round up to four suns, so "nothing better found" means nothing better of that shape. It never plans a slingshot on purpose.
 

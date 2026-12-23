@@ -179,7 +179,7 @@ function setPaused(on: boolean): void {
 
 // ---------------------------------------------------------------- title: a flight that keeps showing its other futures
 
-interface Title { run: Run; tape: number[]; at: number; fork: Fork | null; hold: number; pilot: Pilot; waiting: boolean }
+interface Title { run: Run; tape: number[]; at: number; fork: Fork | null; hold: number; linger: number; pilot: Pilot; waiting: boolean }
 let title: Title
 let titleWorker: Worker | null = null, titleId = 0
 function openTitle(): void {
@@ -187,7 +187,7 @@ function openTitle(): void {
   analysis.reset(); clearMarks(); score.begin()
   const tape = decode(opening.code)!, fork = opening.fork as Fork
   run = refly(tape.seed, tape.log)
-  title = { run, tape: decode(opening.next)!.log, at: run.log.length, fork, hold: 0, pilot: new Pilot(), waiting: false }
+  title = { run, tape: decode(opening.next)!.log, at: run.log.length, fork, hold: 0, linger: HOLD_FIRST, pilot: new Pilot(), waiting: false }
   renderer?.clearEffects(); score.enter(run.system.kind)
   aimCamera(0, true); fade = 0; layoutFor(); titleNote(); labelFork()
 }
@@ -208,7 +208,7 @@ function askTitle(): void {
     titleWorker.onmessage = (e: MessageEvent<Answer>) => {
       if (e.data.id !== titleId || !e.data.done || mode !== 'title') return
       const f = e.data.forks[0]
-      title.waiting = false; title.fork = f; title.hold = 0
+      title.waiting = false; title.fork = f; title.hold = 0; title.linger = HOLD_FAN
       if (f) { title.tape = f.log.length ? f.log.filter(s => s !== FORK) : []; labelFork() }
     }
   }
@@ -217,13 +217,17 @@ function askTitle(): void {
 function labelFork(): void {
   const f = title.fork
   if (!f || W <= 760) return
-  const tip = (p: number[]) => ({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }), best = f.options.find(o => o.best)
-  if (best) { pop(tip(best.path), num(f.theirs), suns(f.theirSuns), css(9000)); marks[marks.length - 1].life = 3.4 }
+  const tip = (p: number[]) => ({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }), best = f.options.find(o => o.best), label = (at: Point, light: number, small: string, k: number) => { pop(at, num(light), small, css(k)); marks[marks.length - 1].life = title.linger; marks[marks.length - 1].rise = 0 }
+  if (!best) return
+  label(tip(best.path), f.theirs, `${suns(f.theirSuns)}, from the same spot`, 9000)
+  label(tip(f.mine), f.yours, `${suns(f.yourSuns)}, the obvious line`, 2700)
 }
-const HOLD_FAN = 2.6
+const HOLD_FAN = 3
+/** The fan the page opens on stays long enough to read. */
+const HOLD_FIRST = 7
 function stepTitle(dt: number): void {
   const t = title
-  if (t.fork) { t.hold += dt; if (t.hold > HOLD_FAN) t.fork = null; return }
+  if (t.fork) { t.hold += dt; if (t.hold > t.linger) t.fork = null; return }
   if (t.waiting) return
   acc += dt
   while (acc >= STEP && !t.fork && !t.waiting) {
@@ -444,7 +448,7 @@ function updateHud(force = false): void {
   document.body.classList.toggle('urgent', run.clock <= 10 && run.phase === 'flying')
   $('chain').hidden = run.chain < 2; $('chain').textContent = `Chain of ${run.chain}, pays ${(1 + (run.chain - 1) * .25).toFixed(2).replace(/0$/, '')}×`
   const theirs = ghost?.light(run.depth, run.time) ?? null
-  $('against').textContent = theirs === null ? '' : run.light >= theirs ? `${num(run.light - theirs)} ahead of ${ghost!.name}` : `${num(theirs - run.light)} behind ${ghost!.name}`
+  $('against').textContent = theirs === null || (!theirs && !run.light) ? '' : run.light >= theirs ? `${num(run.light - theirs)} ahead of ${ghost!.name}` : `${num(theirs - run.light)} behind ${ghost!.name}`
   if (mode === 'watch') { const seek = $<HTMLInputElement>('seek'); if (document.activeElement !== seek || watch.playing) seek.value = String(watch.at); seek.setAttribute('aria-valuetext', clock(run.total)); $('take').textContent = `Take over from ${clock(run.total)}` }
 }
 
@@ -465,9 +469,9 @@ function compose(dt: number, stepping: boolean): Frame {
     ship: drafting || resting || over ? null : { x, y, vx: s.vx, vy: s.vy, surging: run.surging && run.phase === 'flying', safe: run.safe, charge: mode === 'title' ? -1 : run.charge / 100 },
     wake: drafting ? [] : tail, wakeNow: run.time, wakeLife: run.tuning.wakeLife, cruise: run.tuning.cruise,
     ghost: ghost && !drafting && run.phase === 'flying' ? ghost.trail(run.depth, run.time) : NONE, aim, armed: drafting ? new Set([50 + chosen]) : fan ? NOBODY : armed,
-    fan, fanAge: fan ? title.hold : 0, fanLeft: HOLD_FAN,
+    fan, fanAge: fan ? title.hold : 0, fanLeft: title.linger,
     time: run.time, beam: run.system.beam, spin: stepping ? run.system.spin : 0, pulsar: run.system.spin, blast: run.blast,
-    clock: Math.min(1, run.clock / 60), urgent: Math.max(0, Math.min(1, (12 - run.clock) / 6)), ring: drafting || title1 ? 0 : 1, contour: drafting ? 0 : ready ? 1 : title1 ? .55 : .42,
+    clock: Math.min(1, run.clock / 60), urgent: Math.max(0, Math.min(1, (12 - run.clock) / 6)), ring: drafting || title1 ? 0 : 1, contour: drafting ? 0 : ready ? 1 : title1 ? .3 : .42,
     title: title1 ? 1 : 0, dim: (1 - fade) * (paused ? .45 : 1), expose: (1 + flash * flash * 1.6) * (drafting ? .85 : 1),
   }
 }

@@ -15,6 +15,15 @@ float noise(vec3 p){
 }
 float fbm(vec3 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++){ s += a * noise(p); p = p * 2.03 + 11.7; a *= .5; } return s; }
 // Emission lines: hydrogen alpha at 656 nm and doubly ionised oxygen at 501 nm.
+// Distance to the nearest and second nearest of a jittered grid of points: convection cells.
+vec2 cells(vec3 p){
+  vec3 i = floor(p), f = fract(p); vec2 d = vec2(9.);
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+    vec3 g = vec3(x, y, z), q = i + g, r = g - f + .5 + .42 * sin(uTime * .35 + 6.2832 * vec3(h31(q), h31(q + 19.), h31(q + 47.)));
+    float e = dot(r, r); if (e < d.x) d = vec2(e, d.x); else if (e < d.y) d.y = e;
+  }
+  return sqrt(d);
+}
 const vec3 HA = vec3(1., .12, .075), O3 = vec3(.05, .72, .55);
 `
 export const FULL_VS = `#version 300 es
@@ -41,28 +50,32 @@ void main(){
   o = vec4(c, dust);
 }`
 
-/** Sky, dust lit by whatever is burning nearby, and the title. uLight is the blurred previous frame. */
+/** Sky, dust lit by whatever is burning nearby, and the title. uLight holds the blurred lights of this frame. */
 export const SKY_FS = COMMON + `
 in vec2 vUv; out vec4 o;
 uniform sampler2D uNebula, uLight, uTitle;
-uniform vec2 uCam, uRes; uniform float uScale, uSeed, uStars; uniform vec4 uTitleBox; uniform float uTitleOn, uPx;
+uniform vec2 uCam, uRes; uniform float uScale, uSeed, uStars; uniform vec4 uTitleBox; uniform float uTitleOn, uPx; uniform vec4 uLamp[12]; uniform int uLamps;
 vec3 stars(vec2 w, float cell, float sizePx, float rich, float layer){
   vec2 g = w / cell, id = floor(g), f = fract(g); vec2 r = h22(id + layer * 37. + uSeed);
   float keep = step(1. - rich, h31(vec3(id, layer + uSeed)));
   vec2 at = .15 + .7 * r; float d = length(f - at) * cell * uScale;
-  float mag = pow(h31(vec3(id.yx, layer * 7. + 2.)), 7.);
-  float t = mix(3000., 14000., pow(h31(vec3(id, layer + 9.)), 2.2));
-  float s = sizePx * (.7 + 1.1 * mag);
-  return bb(t) * keep * (.10 + 3.2 * mag) * exp(-d * d / (s * s));
+  // Far more faint stars than bright ones, and only the bright ones show much colour.
+  float mag = pow(h31(vec3(id.yx, layer * 7. + 2.)), 14.);
+  float t = mix(3600., 13000., pow(h31(vec3(id, layer + 9.)), 1.6));
+  float s = sizePx * (.62 + .8 * mag);
+  return mix(vec3(.8, .86, 1.), bb(t), .25 + .6 * mag) * keep * (.045 + 1.9 * mag) * exp(-d * d / (s * s));
 }
 void main(){
   vec2 px = vUv * uRes, w = (px - .5 * uRes) / uScale; w.y = -w.y; vec2 world = w + uCam;
   vec4 neb = texture(uNebula, (w + uCam * .55) / 2300. + .5);
   vec3 light = texture(uLight, vUv).rgb;
-  vec3 c = neb.rgb * .5;
+  vec3 c = neb.rgb * .22;
   vec2 far = w + uCam * .3;
   c += (stars(far, 15., .8 * uPx, .55 * uStars, 1.) * .55 + stars(far, 34., 1. * uPx, .6 * uStars, 2.) + stars(w + uCam * .45, 120., 1.35 * uPx, .5, 3.) * 1.5) * (1. - .8 * min(1., neb.a * .8));
-  c += neb.a * light * .9;
+  // Direct light from every star, falling off with the square of distance from a source held just above the plane.
+  vec3 sunlight = vec3(0);
+  for (int i = 0; i < uLamps; i++){ vec2 g = uLamp[i].xy - world; sunlight += bb(uLamp[i].w) * uLamp[i].z / (dot(g, g) + 5000.); }
+  c += neb.a * (light * .42 + sunlight * .30);
   if (uTitleOn > 0.){
     vec2 t = (px / uPx - uTitleBox.xy) / uTitleBox.zw; t.y = (uRes.y / uPx - px.y / uPx - uTitleBox.y) / uTitleBox.w;
     if (t.x > 0. && t.x < 1. && t.y > 0. && t.y < 1.){
@@ -74,9 +87,9 @@ void main(){
       vec3 gx = texture(uLight, vUv + vec2(s.x, 0)).rgb - texture(uLight, vUv - vec2(s.x, 0)).rgb;
       vec3 gy = texture(uLight, vUv - vec2(0, s.y)).rgb - texture(uLight, vUv + vec2(0, s.y)).rgb;
       vec3 rim = max(vec3(0), -(gx * n.x + gy * n.y));
-      float grain = .82 + .36 * noise(vec3(px / uPx * .9, 1.));
-      vec3 face = (vec3(.30, .31, .33) + light * 3.6) * grain;
-      c = mix(c, face + rim * 22., m * uTitleOn);
+      float grain = .94 + .12 * noise(vec3(px / uPx * .5, 1.));
+      vec3 face = (vec3(.012, .013, .016) + light * 1.5 + sunlight * 1.5) * grain;
+      c = mix(c, face + rim * 7., m * uTitleOn);
     }
   }
   o = vec4(c, 1);
@@ -143,7 +156,6 @@ void main(){
 }`
 export const BODY_FS = COMMON + `
 in vec2 vQ; flat in vec4 vB; flat in vec4 vC; flat in float vPx; flat in float vReach; out vec4 o;
-float spots(vec3 p){ return smoothstep(.66, .78, noise(p * 2.1 + 5.)); }
 void main(){
   float temp = vB.x, seed = vB.y, kind = vB.z, glow = vB.w, fade = vC.w;
   vec2 q = vQ; float d = length(q); vec3 c = vec3(0); float cover = 0.;
@@ -165,22 +177,23 @@ void main(){
   if (disk > 0.){
     float mu = sqrt(max(0., 1. - d * d)); vec3 n = vec3(q, mu);
     float a = uTime * (kind == 1. ? .02 : .06) + seed; n = vec3(n.x * cos(a) + n.z * sin(a), n.y, n.z * cos(a) - n.x * sin(a));
-    float size = kind == 1. ? 3.4 : clamp(vPx * .28, 4., 13.);
-    vec3 p = n * size + vec3(0, 0, seed * 7.);
-    vec3 flow = vec3(noise(p * .7 + uTime * .13), noise(p * .7 + 31. - uTime * .11), noise(p * .7 + 59.)) - .5;
-    // Granules: bright cells parted by thin dark lanes, at two scales.
-    float lanes = 1. - abs(2. * noise(p + flow * 1.6 + vec3(0, uTime * .07, 0)) - 1.);
-    float small = 1. - abs(2. * noise(p * 2.7 + flow * 3. - vec3(uTime * .1, 0, 0)) - 1.);
-    float gran = 1. - .62 * pow(lanes, 5.) - .3 * pow(small, 4.);
-    float wide = noise(n * 1.7 + seed), spot = spots(n + seed) * (temp < 8000. ? 1. : .15);
-    float hot = kind == 1. ? 1. + glow * .5 * smoothstep(.45, .1, gran * .6 + wide * .4) : 1.;
-    float T = temp * (1. + .15 * (gran - .72) + .14 * (wide - .5) - .24 * spot) * hot;
-    // Limb darkening is stronger in cool stars.
-    float u = mix(.86, .42, smoothstep(3500., 15000., temp)), limb = 1. - u * (1. - mu) - .12 * (1. - mu) * (1. - mu);
-    float e = pow(T / temp, 5.) * limb;
-    float level = kind == 1. ? 1.05 : mix(1.25, 2.1, smoothstep(3000., 14000., temp));
+    // Real granules are far smaller than this. The cell size follows the star's size on screen so they stay visible.
+    float size = clamp(vPx * (kind == 1. ? .055 : .16), 2.6, 11.);
+    vec3 p = n * size + seed * 7.;
+    p += (vec3(noise(p * .9), noise(p * .9 + 31.), noise(p * .9 + 59.)) - .5) * .7;
+    vec2 near = cells(p); float lane = smoothstep(-.06, .46, near.y - near.x), gran = lane * (1. - .35 * near.x);
+    if (vPx > 45.){ vec2 fine = cells(p * 2.6 + 5.); gran = gran * .72 + .28 * smoothstep(0., .4, fine.y - fine.x); }
+    float wide = fbm(n * 2.2 + seed + uTime * .02);
+    vec3 sq = n * 3.4 + seed * 3. + (vec3(fbm(p * .8), fbm(p * .8 + 9.), 0.) - .5) * 1.1;
+    float spot = kind == 1. ? 0. : smoothstep(.70, .80, noise(sq)) * (temp < 8000. ? 1. : 0.);
+    float hot = kind == 1. ? 1. + glow * .4 * smoothstep(.5, .2, gran) : 1.;
+    // Eddington's grey atmosphere: we see less deep, and so cooler, toward the limb.
+    float T = temp * pow(.75 * (mu + .6667), .25) * 1.055 * (1. + .15 * (gran - .55) + (kind == 1. ? .42 : .2) * (wide - .48) - .15 * spot) * hot;
+    // How visible brightness follows temperature at 550 nm.
+    float e = pow(T / temp, 26160. / temp);
+    float level = kind == 1. ? 1.0 : mix(1.35, 2.3, smoothstep(3000., 14000., temp));
     if (kind == 2. || kind == 4.){ e = 1.; level = 9.; }
-    c = bb(T) * e * (level + vC.z * 0.) * (1. + (kind == 1. ? 0. : glow * .9));
+    c = bb(T) * e * level * (1. + (kind == 1. ? 0. : glow * .9));
     cover = disk; c *= disk;
   }
   float h = max(0., d - 1.);
@@ -189,9 +202,9 @@ void main(){
     vec3 tint = bb(temp);
     float ray = noise(vec3(dir * 3.1, seed + uTime * .05)) * .6 + noise(vec3(dir * 8.5, seed - uTime * .08)) * .4;
     float strength = kind == 1. ? .55 : kind >= 2. ? 1.6 : .8;
-    c += out1 * tint * strength * (exp(-h * 3.4) * (.25 + 1.1 * ray) + .10 / (1. + h * h * 14.)) * edge * (1. + glow * .8);
+    c += out1 * tint * strength * (exp(-h * 3.) * (.25 + 1.5 * ray * ray * 2.) + .10 / (1. + h * h * 14.)) * edge * (1. + glow * .8);
     if (kind < 2. && vPx > 5.){
-      c += out1 * HA * exp(-h * 26.) * (temp < 9000. ? 1.5 : .5);
+      c += out1 * HA * exp(-h * 26.) * (temp < 9000. ? 1.5 : 0.);
       // Prominences: loops of hydrogen standing on the limb, held up by the field.
       float th = atan(q.y, q.x);
       for (int i = 0; i < 4; i++){
@@ -199,7 +212,7 @@ void main(){
         float x = atan(sin(th - at), cos(th - at)) / wide, y = h / tall;
         vec2 wob = vec2(noise(vec3(dir * 13., uTime * .3 + k)), noise(vec3(dir * 11., 9. - uTime * .25 + k))) - .5;
         float arch = abs(length(vec2(x, y) + wob * .55) - 1.);
-        c += out1 * HA * (exp(-arch * arch * 60.) * 1.9 + exp(-arch * 5.) * .22) * step(0., 2.2 - abs(x)) * smoothstep(1.9, .9, y) * (temp < 11000. ? 1. : .35);
+        c += out1 * HA * (exp(-arch * arch * 60.) * 1.9 + exp(-arch * 5.) * .22) * step(0., 2.2 - abs(x)) * smoothstep(1.9, .9, y) * (temp < 9000. ? 1. : 0.);
       }
     }
   }
@@ -225,7 +238,8 @@ void main(){
   float s = vA.x, age = vA.y, l = vA.z, fast = vA.w;
   if (uKind == 1.){ float dash = smoothstep(.0, .12, abs(fract(l / 15.) - .5) - .16); o = vec4(vec3(.62, .72, .86) * exp(-s * s * 5.) * dash * uAlpha * (1. - age), 0); return; }
   if (uKind == 2.){ float dash = smoothstep(.25, .05, abs(fract(l / 11.) - .5)); o = vec4(vec3(1.) * exp(-s * s * 6.) * dash * uAlpha * (1. - age), 0); return; }
-  if (uKind == 4.){ o = vec4(vec3(.62, .74, 1.) * exp(-s * s * 4.) * uAlpha, 0); return; }
+  if (uKind == 4.){ o = vec4(vec3(.50, .66, 1.) * exp(-s * s * 4.) * uAlpha, 0); return; }
+  if (uKind == 5.){ float dash = smoothstep(.14, .02, abs(fract(l / 17.) - .5) - .26); o = vec4(bb(2300.) * exp(-s * s * 4.) * dash * uAlpha, 0); return; }
   // Plasma cools as it ages, so the colour of the wake is also how long it has left.
   float T = mix(15000., 1700., pow(age, .62)) * (.8 + .25 * fast);
   float f1 = noise(vec3(l * .05 - uTime * .9, s * 2.2, uTime * .5)), f2 = noise(vec3(l * .16 + uTime * .6, s * 5., 4.));
@@ -259,9 +273,9 @@ void main(){
     float d = abs(r - uEdge), a = atan(p.x, -p.y); a = a < 0. ? a + 6.28319 : a; float f = a / 6.28319;
     float lit = smoothstep(uClock + .002, uClock - .002, f), n = noise(vec3(p * .02, uTime * .4));
     vec3 hot = mix(bb(6200.) * .9, HA * 1.7, uUrgent);
-    c += (hot * (exp(-d * d / (2.6 * one * one)) * 1.5 + exp(-d / (7. + 9. * n)) * .22) * lit + vec3(.3, .36, .46) * exp(-d * d / (1.1 * one * one)) * .3 * (1. - lit)) * uRing;
+    c += (hot * (exp(-d * d / (1.5 * one * one)) * .9 + exp(-d / (3. + 5. * n)) * .07) * lit + vec3(.3, .36, .46) * exp(-d * d / (1.1 * one * one)) * .3 * (1. - lit)) * uRing;
     float head = length(p - uEdge * vec2(sin(uClock * 6.28319), -cos(uClock * 6.28319)));
-    c += hot * exp(-head * head / 30.) * 3. * step(uClock, .999) * uRing;
+    c += hot * exp(-head * head / 14.) * 2.4 * step(uClock, .999) * uRing;
   }
   if (uContour > 0. && r < uEdge){
     float pot = 0.; for (int i = 0; i < uCount; i++) pot += uMass[i].z / max(length(p - uMass[i].xy) - (uMass[i].w < 0. ? 16. : 0.), abs(uMass[i].w));
@@ -328,8 +342,8 @@ void main(){
   }
   vec3 c = texture(uScene, uv).rgb + texture(uBloom, uv).rgb * .16;
   vec2 v = vUv - .5; c *= (1. - .55 * dot(v, v)) * uExpose;
-  c = 1. - exp(-c * 1.25);
-  c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), .0);
+  // Rolling off each channel alone bleaches warm light. Rolling off the brightest keeps its colour. Use some of both.
+  float top = max(max(c.r, max(c.g, c.b)), 1e-5); c = mix(c * (1. - exp(-top * 1.25)) / top, 1. - exp(-c * 1.25), .28);
   c = mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, c * 12.92, vec3(lessThan(c, vec3(.0031308))));
   c *= uDim;
   o = vec4(c + (h(gl_FragCoord.xy + uGrain) - .5) * .022, 1);

@@ -72,7 +72,8 @@ controls.toWorld = toWorld
 
 // ---------------------------------------------------------------- words over the scene
 
-interface Mark { el: HTMLElement; at: Point; rise: number; age: number; life: number }
+/** `side` hangs the words off the lower or upper right of a point instead of centring them on it. */
+interface Mark { el: HTMLElement; at: Point; rise: number; age: number; life: number; side?: 'above' | 'below' }
 let marks: Mark[] = []
 function pop(at: Point, text: string, small: string, color: string): void {
   const el = document.createElement('span'), s = document.createElement('small')
@@ -83,8 +84,8 @@ const gifts = new Map<number, HTMLElement>()
 function placeMarks(dt: number): void {
   for (const m of marks) {
     m.age += dt
-    const p = toScreen(m.at), k = m.age / m.life, inX = Math.max(80, Math.min(W - 80, p.x)), inY = Math.max(90, Math.min(H - 60, p.y - (calm.matches ? 0 : m.rise * (1 - (1 - k) ** 3))))
-    m.el.style.transform = `translate(${inX}px, ${inY}px) translate(-50%, -50%)`; m.el.style.opacity = String(Math.min(1, (1 - k) * 3))
+    const p = toScreen(m.at), k = m.age / m.life, inX = m.side ? Math.min(W - m.el.offsetWidth - 24, p.x + 12) : Math.max(80, Math.min(W - 80, p.x)), inY = Math.max(90, Math.min(H - 60, p.y - (calm.matches ? 0 : m.rise * (1 - (1 - k) ** 3))))
+    m.el.style.transform = `translate(${inX}px, ${inY}px) translate(${m.side ? '0, ' + (m.side === 'above' ? '-70%' : '20%') : '-50%, -50%'})`; m.el.style.opacity = String(Math.min(1, (1 - k) * 3))
     if (k >= 1) m.el.remove()
   }
   marks = marks.filter(m => m.age < m.life)
@@ -97,10 +98,11 @@ function placeMarks(dt: number): void {
     if (el.textContent !== PERKS[b.gift].name) el.textContent = PERKS[b.gift].name
     const p = toScreen(b), below = p.y + (b.r + 9) * view.scale
     el.style.transform = `translate(${p.x}px, ${below}px) translate(-50%, 0)`
-    el.style.opacity = run.phase === 'ready' ? '1' : '.62'
+    // Half a name at the edge of a phone tells you nothing.
+    el.style.opacity = Math.abs(p.x - W / 2) > W / 2 - 46 ? '0' : run.phase === 'ready' ? '1' : '.62'
   }
 }
-function clearMarks(): void { for (const m of marks) m.el.remove(); marks = []; for (const el of gifts.values()) el.remove(); gifts.clear() }
+function clearMarks(): void { $('say').classList.remove('on'); for (const m of marks) m.el.remove(); marks = []; for (const el of gifts.values()) el.remove(); gifts.clear() }
 
 let sayTimer = 0
 function say(text: string, ms = 1900): void {
@@ -217,10 +219,16 @@ function askTitle(): void {
 function labelFork(): void {
   const f = title.fork
   if (!f || W <= 760) return
-  const tip = (p: number[]) => ({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }), best = f.options.find(o => o.best), label = (at: Point, light: number, small: string, k: number) => { pop(at, num(light), small, css(k)); marks[marks.length - 1].life = title.linger; marks[marks.length - 1].rise = 0 }
+  const best = f.options.find(o => o.best)
   if (!best) return
-  label(tip(best.path), f.theirs, `${suns(f.theirSuns)}, from the same spot`, 9000)
-  label(tip(f.mine), f.yours, `${suns(f.yourSuns)}, the obvious line`, 2700)
+  // Each label hangs off its own line on the side away from the name.
+  const label = (path: number[], side: 'above' | 'below', light: number, small: string, k: number): void => {
+    let at = { x: path[0] ?? 0, y: path[1] ?? 0 }
+    for (let i = 2; i < path.length; i += 2) { const q = { x: path[i], y: path[i + 1] }, d = side === 'above' ? -1 : 1; if (q.x + d * q.y > at.x + d * at.y) at = q }
+    pop(at, num(light), small, css(k)); Object.assign(marks[marks.length - 1], { life: title.linger, rise: 0, side }); marks[marks.length - 1].el.classList.add('hung')
+  }
+  label(best.path, 'above', f.theirs, `${suns(f.theirSuns)}, from the same spot`, 9000)
+  label(f.mine, 'below', f.yours, `${suns(f.yourSuns)}, the obvious line`, 2700)
 }
 const HOLD_FAN = 3
 /** The fan the page opens on stays long enough to read. */
@@ -381,7 +389,7 @@ function drawResult(): void {
   $('branch').hidden = $('show-line').hidden = !f
   if (f) {
     $('missed-name').textContent = `The line you missed at ${clock(f.total)}`
-    $('missed').textContent = `From here to the end of the ${kind.toLowerCase()} you caught ${suns(f.yourSuns)} for ${num(f.yours)}. The white line starts in the same spot and takes ${suns(f.theirSuns)} for ${num(f.theirs)} in the same time. Flown with shaky hands, it beat you ${f.held} times out of ${f.flights}.`
+    $('missed').textContent = `From here to the end of the ${kind.toLowerCase()} you caught ${suns(f.yourSuns)} for ${num(f.yours)}. The white line starts in the same spot and takes ${suns(f.theirSuns)} for ${num(f.theirs)} in the same time. Flown with shaky hands, it beat you ${f.held} ${f.held === 1 ? 'time' : 'times'} out of ${f.flights}.`
     $('branch').textContent = `Take over from ${clock(f.total)}`
   } else if (!analysis.done[picked]) {
     $('missed-name').textContent = 'Flying your other lines'

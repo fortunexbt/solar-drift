@@ -271,9 +271,11 @@ void main(){
   vec2 px = vUv * uRes, w = (px - .5 * uRes) / uScale; w.y = -w.y; vec2 p = w + uCam; float r = length(p); vec3 c = vec3(0); float one = uPx / uScale;
   if (uRing > 0.){
     float d = abs(r - uEdge), a = atan(p.x, -p.y); a = a < 0. ? a + 6.28319 : a; float f = a / 6.28319;
-    float lit = smoothstep(uClock + .002, uClock - .002, f), n = noise(vec3(p * .02, uTime * .4));
+    float full = step(.999, uClock), lit = max(full, smoothstep(uClock + .002, uClock - .002, f));
+    // The glow fades in along the ring, or it would be cut off in a straight line where the ring begins.
+    float soft = max(full, smoothstep(0., .03, f) * smoothstep(uClock + .002, uClock - .02, f)), n = noise(vec3(p * .02, uTime * .4));
     vec3 hot = mix(bb(6200.) * .9, HA * 1.7, uUrgent);
-    c += (hot * (exp(-d * d / (1.5 * one * one)) * .9 + exp(-d / (3. + 5. * n)) * .07) * lit + vec3(.3, .36, .46) * exp(-d * d / (1.1 * one * one)) * .3 * (1. - lit)) * uRing;
+    c += (hot * (exp(-d * d / (1.5 * one * one)) * .9 * lit + exp(-d / (3. + 5. * n)) * .07 * soft) + vec3(.3, .36, .46) * exp(-d * d / (1.1 * one * one)) * .3 * (1. - lit)) * uRing;
     float head = length(p - uEdge * vec2(sin(uClock * 6.28319), -cos(uClock * 6.28319)));
     c += hot * exp(-head * head / 14.) * 2.4 * step(uClock, .999) * uRing;
   }

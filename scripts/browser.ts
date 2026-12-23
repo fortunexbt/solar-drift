@@ -43,8 +43,8 @@ for (const engine of [chromium, webkit]) {
       check('opens on', await mode(page), 'title'); await layout(page, 'title')
       await page.click('#fly')
       if (size === 'phone') { await page.locator('#pad-right').hover(); await page.mouse.down() } else await page.keyboard.down('ArrowRight')
-      await page.waitForFunction(() => (window as unknown as { solarDrift: { run: { total: number } } }).solarDrift.run.total > .6); await shot('flight'); await layout(page, 'flight')
-      await page.click('#pause'); await page.click('#quit'); await page.waitForSelector('#total:visible'); await layout(page, 'result'); await shot('result')
+      await page.waitForFunction(() => (window as unknown as { solarDrift: { run: { total: number } } }).solarDrift.run.total > .6); await page.mouse.up(); await page.keyboard.up('ArrowRight'); await shot('flight'); await layout(page, 'flight')
+      await page.click('#pause'); await page.click('#quit'); check('ending an empty run goes home', await mode(page), 'title')
       await page.goto('about:blank'); await page.goto(`${base}#r=${tape}`)
       await page.waitForFunction(() => document.body.dataset.fingerprint)
       check('shared flight re-flies to the bits Node gets', await page.evaluate(() => document.body.dataset.fingerprint), expected)
@@ -52,6 +52,7 @@ for (const engine of [chromium, webkit]) {
       await page.locator('#seek').evaluate((s: HTMLInputElement, at) => { s.value = String(at); s.dispatchEvent(new Event('input')) }, Math.floor(flight.log.length * .4))
       await layout(page, 'replay'); await shot('replay')
       await page.click('#take'); check('take over from a replay', await mode(page), 'run')
+      await page.click('#pause'); await page.click('#quit'); check('ending a run with light shows it', await mode(page), 'result'); await layout(page, 'result'); await shot('result')
     } catch (e) { check('finished', (e as Error).message.split('\n')[0], ''); await shot('failed').catch(() => 0) }
     check('console errors', errors, []); await context.close()
   }

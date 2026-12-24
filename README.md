@@ -4,7 +4,7 @@ You fly a ship that never stops, through real gravity. Loop your wake around a s
 
 **Play it: [solar-drift-zeta.vercel.app](https://solar-drift-zeta.vercel.app/)** (also on [GitHub Pages](https://fortunexbt.github.io/solar-drift/))
 
-![The title screen. A red giant lights the words Solar Drift, and a fan of possible flight paths leaves one ship.](./docs/images/title.webp)
+![The title screen. A sun lights the words Solar Drift, and a fan of possible flight paths leaves one ship.](./docs/images/title.webp)
 
 ## The line you missed
 
@@ -14,6 +14,8 @@ A finished run is stored as its inputs, 60 a second. The simulation gives the sa
 2. From a copy of that state, it flies up to 16 other lines with the nine rudder positions and surge that you have.
 3. It keeps a line only if it made more light than you did in the same seconds, with at least as many suns.
 4. It flies the best one eight more times with shaky hands: a tenth of a second late, 15% off, on a keyboard. You see how many of those still beat you.
+
+![A finished run. An orange dashed line shows two suns for 1,245 light, a white line from the same spot shows four for 4,091.](./docs/images/missed.webp)
 
 You can watch that line against your own, or take over from the moment it starts. You can also scrub any replay, including one somebody sent you, and take over wherever you like.
 
@@ -69,7 +71,7 @@ Three suns in each system carry an upgrade with a price attached, such as a wake
 
 The first is always the cluster and the sixth always the hole. The order between depends on the sky. After six, they come round again a quarter heavier.
 
-![A run in the red giant system, with the wake cooling from white to red](./docs/images/giant.webp)
+![A run round the black hole. The wake cools from blue-white to orange and the disc bends over the top of the hole.](./docs/images/hole.webp)
 
 There's one shared sky a day, seeded by the date in UTC. Your best run on a sky comes back as a ghost, and before you have one you race the autopilot.
 
@@ -89,7 +91,8 @@ Node 20.19 or newer.
 ```bash
 npm ci
 npm run dev
-npm run check   # types, tests, build
+npm run check          # types, tests, build
+npm run test:browser   # drives the build in Chromium and WebKit, needs Node 24
 ```
 
 | Path | What it does |

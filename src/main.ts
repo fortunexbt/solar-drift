@@ -458,7 +458,7 @@ function updateHud(force = false): void {
   hudAt = now
   const s = String(Math.ceil(run.clock)); if ($('seconds-value').textContent !== s) $('seconds-value').textContent = s
   document.body.classList.toggle('urgent', run.clock <= 10 && run.phase === 'flying')
-  $('chain').hidden = run.chain < 2; $('chain').textContent = `Chain of ${run.chain}, pays ${(1 + (run.chain - 1) * .25).toFixed(2).replace(/0$/, '')} times`
+  $('chain').hidden = run.chain < 2; $('chain').textContent = `Chain of ${run.chain}, ${(run.chain - 1) * 25}% more`
   const theirs = ghost?.light(run.depth, run.time) ?? null
   $('against').textContent = theirs === null || (!theirs && !run.light) ? '' : run.light >= theirs ? `${num(run.light - theirs)} ahead of ${ghost!.name}` : `${num(theirs - run.light)} behind ${ghost!.name}`
   if (mode === 'watch') { const seek = $<HTMLInputElement>('seek'); if (document.activeElement !== seek || watch.playing) seek.value = String(watch.at); seek.setAttribute('aria-valuetext', clock(run.total)); $('take').textContent = `Take over from ${clock(run.total)}` }

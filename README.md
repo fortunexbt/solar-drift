@@ -1,115 +1,112 @@
 # Solar Drift
 
-**Draw an orbit. Cross your wake. Collect the light.**
+You fly a ship that never stops, through real gravity. Loop your wake around a sun and it's yours. When the run ends, the game goes back to each moment you started a new line, copies that exact state, and flies the lines you didn't take.
 
-**Live demo: [solar-drift-zeta.vercel.app](https://solar-drift-zeta.vercel.app/)** (also on [GitHub Pages](https://fortunexbt.github.io/solar-drift/))
+**Play it: [solar-drift-zeta.vercel.app](https://solar-drift-zeta.vercel.app/)** (also on [GitHub Pages](https://fortunexbt.github.io/solar-drift/))
 
-![The Solar Drift title screen, with the lesson flight looping a sun beside the title](./docs/images/title.webp)
+![The title screen. A sun lights the words Solar Drift, and a fan of possible flight paths leaves one ship.](./docs/images/title.webp)
 
-A small orbital arcade game about flying a good circle under pressure. Your ship always moves forward. Loop it around a glowing sun, cross the wake you left behind, and every sun inside the loop is yours. Bigger loops catch more suns and buy more time, and more red bodies drift into the arena as you go.
+## The line you missed
 
-The title screen teaches the whole thing in about five seconds. A seeded pilot loops a sun, crosses its wake and catches it, and a one-line caption under it names each step. One click or tap on **Start a run** puts you in the same situation.
+A finished run is stored as its inputs, 60 a second. The simulation gives the same bits every time, so any moment of a run can be rebuilt exactly. After each system a worker does this:
 
-Canvas 2D, TypeScript and procedural Web Audio. No account, no backend, no network calls during play.
+1. It finds every moment you started a new line: a launch, a closed loop, a crash.
+2. From a copy of that state, it flies up to 16 other lines with the nine rudder positions and surge that you have.
+3. It keeps a line only if it made more light than you did in the same seconds, with at least as many suns.
+4. It flies the best one eight more times with shaky hands: a tenth of a second late, 15% off, on a keyboard. You see how many of those still beat you.
 
-## Your first orbit
+![A finished run. An orange dashed line shows two suns for 1,245 light, a white line from the same spot shows four for 4,091.](./docs/images/missed.webp)
 
-Choose **Start a run** to enter the flight area. The ship and clock wait for your first steering input. Hold **←** or the left touch button to curve around the marked sun, then meet your own wake.
+You can watch that line against your own, or take over from the moment it starts. You can also scrub any replay, including one somebody sent you, and take over wherever you like.
 
-<img src="./docs/images/phone.webp" alt="A run in progress on an iPhone-sized display, with the clock along the top wall and the touch controls below" width="300" />
+A suggested line is itself a recorded run, so the claim is checkable. The tests decode each tape, fly it from nothing and compare the light.
 
-The arena's walls are also its meters. The top wall is the clock, draining from right to left with the seconds riding its end, and the bottom wall fills with surge. When your ship comes close enough to its wake to close a loop, the loop it would make glows faintly and the suns inside it brighten.
+### How well it works
 
-Once launched, you always move forward. Your wake lasts **7 seconds**: cross an older part of it to close a loop and capture the suns inside. Surge makes you faster and your turning circle wider.
+I measured it on 60 runs by synthetic pilots of three strengths, 20 skies each, on 23 December 2026. `node scripts/measure.ts 20` repeats it.
 
-| What happens | What changes |
-| --- | --- |
-| Begin a flight | **60 seconds** on the clock, which is where a run starts and not a cap on its length |
-| Enclose suns in a loop | Collect light and **+3 seconds per sun**, up to 90 seconds remaining |
-| Capture again within 9 seconds | Grow the scoring chain, up to **×4** |
-| Close an empty orbit | Clear the loop and reset the chain |
-| Hit a red body or the edge | Lose **5 seconds**, your wake, and your chain |
-| Pass close to a red body | Recharge your surge |
-| Keep collecting | More red bodies enter the arena, up to **six** |
+| Pilot | Median light | Moments where a better line was found | Biggest miss, against the run's light | Still better with shaky hands |
+| --- | --- | --- | --- | --- |
+| Beginner: 0.15 s late, 20% off, picks among 4 plans | 1,839 | 241 of 278 (87%) | 139% | 84% of flights |
+| Practised: 0.1 s late, 15% off, picks among 3 plans | 11,755 | 380 of 577 (66%) | 47% | 69% of flights |
+| Autopilot: exact, always takes its first plan | 27,955 | 313 of 776 (40%) | 39% | 43% of flights |
 
-Light per capture is **100 × suns² × chain multiplier**. At ×1, one sun earns 100, two together earn 400, and three together earn 900. The reward is for enclosing them in the **same loop**.
+All 934 suggested tapes reproduced the exact gain when flown cold. The better you fly, the less it finds and the more precise its suggestions get. For the autopilot's own runs, more than half the shaky flights of the top suggestion failed, so for a strong run read the "times out of 8" before you believe the line. Analysis took 0.9 to 2.2 seconds of CPU a run, in a worker, while the run was still going.
 
-## Controls
+Synthetic pilots aren't people. The search also only considers near-circular loops round up to four suns, so "nothing better found" means nothing better of that shape. It never plans a slingshot on purpose.
 
-| Action | Keyboard | Pointer / touch |
+### What's close to it
+
+- [Street Fighter 6](https://dashfight.com/news/street-fighter-6-is-getting-the-best-replay-feature-6316) and Tekken 8 let you take control at any point in a replay. You have to know what to try.
+- [TMInterface](https://sai-moen.github.io/TMInterface-AS-SaiMoen/blog/bf_intuition) searches for better inputs in Trackmania by brute force. It's a separate tool for building tool-assisted runs, and you pick the moment and the target.
+- Chess sites mark the move that lost the game and play out a better one. That works because a board is easy to copy. Here the board is a ship at speed.
+
+## Flying
+
+| Action | Keyboard | Touch or mouse |
 | --- | --- | --- |
-| Steer | **← / →** or **A / D** | Hold and drag on the flight area to aim, or hold the left and right turn buttons on mobile |
-| Surge | Hold **Space**, **Shift**, **↑**, or **W** | Hold **Surge** |
-| Pause / resume | **Escape** | **Pause**, then **Resume flight** |
-| Toggle sound | **M** | **Sound** |
-| Read the guide | Tab to **?**, then Enter | Tap **?** |
+| Steer | Left and Right, or A and D | Hold a pad, or drag where you want to go |
+| Surge | Space, Shift, Up or W | Hold Surge, or put a second finger down |
+| Pause | Escape | Pause |
+| Sound | M | Sound |
 
-Sound is off until you turn it on, and the choice is remembered. Headphones suit the quiet motion bed and glass-like capture notes.
+You start with 60 seconds, drawn as the ring round the system. Each sun gives back three. Touching a sun costs five and your wake. Skimming one refills surge.
 
-## After a run
+`light = (light of the suns × how many + area ÷ 100) × roundness × chain`
 
-The result screen leads with your light, then a line with your suns, best chain and seed, and a map of every loop that caught a sun, with the captured suns marked. **Share this run** opens the system share sheet where there is one (iPhone, Android, Safari) and copies a short line with the link everywhere else. Beating your best on this browser is called out at the top.
+Roundness is 4πA ÷ P², so a circle is 100%. Two suns in one loop pay four times what one does.
 
-<img src="./docs/images/run-map.webp" alt="The result screen, leading with the light collected and a map of the loops that caught suns" width="720" />
+Three suns in each system carry an upgrade with a price attached, such as a wake that lasts 40% longer on a ship that turns 14% wider. You can keep one from the suns you caught.
 
-## Run locally
+## Six systems
 
-Use **Node.js 20.19 or newer**.
+| System | What's different |
+| --- | --- |
+| Open cluster | Fixed suns. Gravity bends your heading and hands back the speed it lent. |
+| Binary | Two heavy suns orbit each other. Pass behind one and it throws you, as in a real gravity assist. |
+| Comet fall | Comets on long ellipses cut your wake. Catch their star and they fly off. |
+| Pulsar | Two beams sweep round every eight seconds and burn wake. Inside the light cylinder they can't reach. |
+| Red giant | It swells for 30 seconds and blows. Loop it first for the biggest single sun in the game. |
+| Black hole | It winds your wake round and swallows suns. Your clock runs slow near it. |
+
+The first is always the cluster and the sixth always the hole. The order between depends on the sky. After six, they come round again a quarter heavier.
+
+![A run round the black hole. The wake cools from blue-white to orange and the disc bends over the top of the hole.](./docs/images/hole.webp)
+
+There's one shared sky a day, seeded by the date in UTC. Your best run on a sky comes back as a ghost, and before you have one you race the autopilot.
+
+## What's real
+
+- Gravity is Newton's inverse square law, proportional to mass, integrated 120 times a second with a symplectic step. A binary keeps its energy to within 0.01% over ten minutes and comets obey Kepler's second and third laws, both tested.
+- The black hole uses the [Paczyński and Wiita](https://ui.adsabs.harvard.edu/abs/1980A%26A....88...23P) potential. A test confirms orbits hold at 3.6 Schwarzschild radii and fall in from 2.7.
+- The sky around the hole is ray traced along light paths in Schwarzschild's metric, and its disc is brighter on the side coming toward you.
+- Star colours are Planck's law through the CIE 1931 eye response, tested against illuminant A and the 6500 K point. The interface takes its colours from the same function.
+
+The distances aren't real. I also compressed the sizes and brightness of stars so a red dwarf and a blue star fit one screen. The blast that follows the red giant is drawn, not simulated.
+
+## Run it
+
+Node 20.19 or newer.
 
 ```bash
 npm ci
 npm run dev
+npm run check          # types, tests, build
+npm run test:browser   # drives the build in Chromium and WebKit, needs Node 24
 ```
 
-Open the local URL printed by Vite. To check a change:
-
-```bash
-npm run check
-```
-
-This runs TypeScript checking, the Vitest suite, and a production build. The suite covers orbital geometry and gameplay rules.
-
-| Command | Purpose |
+| Path | What it does |
 | --- | --- |
-| `npm run typecheck` | Check TypeScript without emitting files |
-| `npm test` | Run the test suite once |
-| `npm run test:watch` | Run tests while developing |
-| `npm run build` | Build the static site into `dist/` |
-| `npm run preview` | Serve the production build locally |
+| `src/sim/` | The simulation, replay format, autopilot and search. No browser APIs, no clock, no unseeded randomness. |
+| `src/gl/` | WebGL2 renderer: star surfaces, plasma wake, lensing, bloom |
+| `src/audio/score.ts` | The score. Each caught sun adds a voice, lower for heavier stars |
+| `src/ui/` | Input, ghosts, plates, saved bests |
+| `src/main.ts` | Ties them together |
 
-## Inside the game
+Shared links hold the whole flight, usually 5 to 8 KB of text after the `#`, so it never reaches a server. Old `?seed=` links still open, though a seed now makes a different sky.
 
-| Source | Responsibility |
-| --- | --- |
-| [`src/main.ts`](./src/main.ts) | Entry point for the orbital game |
-| [`src/orbit/main.ts`](./src/orbit/main.ts) | Flight lifecycle, input, UI updates, sound events, and local preferences |
-| [`src/orbit/physics.ts`](./src/orbit/physics.ts) | Movement, wake closure, polygon capture, scoring, charge, hazards, and the title-screen pilot |
-| [`src/orbit/render.ts`](./src/orbit/render.ts) | Canvas drawing for the ship, suns, trails, the clock and surge walls, the loop preview, capture effects, hit shake, and the lesson caption |
-| [`src/orbit/audio.ts`](./src/orbit/audio.ts) | Synthesized motion bed and bounded, tuned sound effects |
-| [`src/orbit/style.css`](./src/orbit/style.css) · [`index.html`](./index.html) | Responsive interface, controls, guide, and run summaries |
-| [`src/orbit/physics.test.ts`](./src/orbit/physics.test.ts) | Geometry and gameplay checks |
+## Data and credits
 
-The runtime lives in `src/orbit/`. The title-screen demo is the real simulation, not a recording: it runs `OrbitGame` with a seeded random source (`seededRandom`) and steers it with `createAutopilot()`.
+Nothing leaves your browser. There are no accounts, analytics or cookies. Your best runs and sound setting stay in local storage. Sound starts off.
 
-## Limits
-
-- A run lasts as long as you keep catching suns: the clock starts at 60 seconds and each sun adds 3, up to 90 on the clock. Difficulty keeps rising with every capture.
-- Every run has a seed, shown on the result screen and added to the share link as `?seed=`. The same seed and window size give the same suns and red bodies, so a shared link replays the same sky.
-- Scores live in this browser only. There is no online leaderboard, so sharing sends a line of text and a link, not a verifiable score.
-- Phones held in landscape at under 500px tall skip the title-screen demo; the game itself still plays.
-- With reduced motion turned on, the lesson flight still plays (it is the explanation), but sparks, the light that flies to your score, screen flashes, screen shake and star twinkle are off.
-
-## Data, sound, and credits
-
-The game runs in the browser. It has no account system, analytics, server-side score storage, external font dependency, or runtime service to contact. Browser storage is optional; a run still works when storage is unavailable.
-
-| Local storage key | Saved value |
-| --- | --- |
-| `solarDriftOrbitBest` | Best orbital-game score on this browser |
-| `solarDriftOrbitSound` | Sound preference |
-
-Clearing this site's browser data removes its saved scores and preferences; nothing syncs across devices.
-
-Made by **Fortune**. The game visuals are drawn procedurally, and the audio is synthesized with the Web Audio API. No third-party recordings, samples, or font files are bundled for the orbital game.
-
-Code and original assets are available under the [MIT License](./LICENSE).
+The typeface is [Anybody](https://github.com/Etcetera-Type-Co/Anybody) under the SIL Open Font License, in `src/fonts/OFL.txt`. Everything else is drawn or synthesised by the code here, under the [MIT License](./LICENSE). Made by fortunexbt.

@@ -3,73 +3,139 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#06121a" />
-  <meta name="description" content="A small orbital arcade game. Loop your ship around a sun, cross your own wake to catch it, and chase a bigger score. Each run starts with a minute and every sun you catch adds more." />
-  <title>Solar Drift: an orbital arcade game</title>
+  <meta name="theme-color" content="#050609" />
+  <meta name="description" content="A flying game with real gravity. Loop your wake around suns to catch them, one sky a day, through binaries, comets, a pulsar, a dying giant and a black hole." />
+  <title>Solar Drift</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="manifest" href="./site.webmanifest" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Solar Drift" />
-  <meta property="og:description" content="Loop a sun, cross your wake, catch the light. An orbital arcade game for phone and desktop: start with a minute, earn more time with every sun." />
+  <meta property="og:description" content="Loop your wake around suns to catch them. Their gravity bends every line you fly. One new sky a day." />
   <meta property="og:url" content="https://solar-drift-zeta.vercel.app/" />
   <meta property="og:image" content="https://solar-drift-zeta.vercel.app/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The Solar Drift title screen, with a ship looping a sun beside the title." />
+  <meta property="og:image:alt" content="A sun lights the words Solar Drift, and a fan of possible flight paths leaves one small ship." />
   <meta name="twitter:card" content="summary_large_image" />
 </head>
-<body>
-  <canvas id="space" aria-label="Solar Drift flight area. Steer left or right to draw a loop around a sun, then cross your trail to collect it."></canvas>
-  <header class="masthead">
-    <a class="wordmark" href="./" aria-label="Solar Drift home"><svg viewBox="0 0 36 36" aria-hidden="true"><ellipse cx="18" cy="18" rx="16" ry="9" transform="rotate(-35 18 18)"/><circle cx="18" cy="18" r="3.4"/></svg><span>Solar Drift</span></a>
-    <div class="header-actions">
-      <button id="sound" class="chip" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="speaker" d="M3 8h3l4-3.5v11L6 12H3z"/><path class="waves" d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10"/><path class="cross" d="M13 8l4 4m0-4-4 4"/></svg><span>Sound off</span></button>
-      <button id="pause" class="chip" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg><span>Pause</span></button>
-      <button id="guide-toggle" class="chip round" aria-label="How to play">?</button>
-    </div>
-  </header>
+<body data-mode="title">
+  <canvas id="space" tabindex="-1" aria-label="Flight area. Steer with the left and right arrow keys, hold Space to surge."></canvas>
+  <div id="marks" aria-hidden="true"></div>
+
+  <nav id="tools" aria-label="Game">
+    <button id="sound" type="button" aria-pressed="false">Sound off</button>
+    <button id="guide-open" type="button">How to fly</button>
+    <button id="pause" type="button" hidden>Pause</button>
+  </nav>
+
   <main>
-    <section id="welcome" class="welcome">
-      <h1>Solar Drift</h1>
-      <p class="premise">Loop your ship around a sun and cross your own wake. Everything inside the loop is yours.</p>
-      <button id="start" class="primary">Start a run</button>
-      <p id="start-note" class="start-note">A minute on the clock, three more seconds for every sun. Steer with the arrow keys, a drag, or the touch buttons.</p>
-    </section>
-    <section id="hud" class="hud" aria-label="Run status" hidden>
-      <p class="score-line"><strong id="score">0</strong> <span>light</span></p>
-      <p class="hud-sub"><span id="combo" class="chain" hidden></span><span id="best" class="best">Best 0</span></p>
-      <p class="sr-only">Time left <span id="time">60</span> seconds. Surge <span id="charge-text">100</span> percent.</p>
-    </section>
-    <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
-    <div id="flight-help" class="flight-help" hidden><span id="instruction">Hold <kbd>←</kbd> to circle your first sun.</span><small id="sub-instruction">Close your wake to collect it. Keep the sun inside.</small></div>
-    <div id="desktop-controls" class="desktop-controls" hidden><span><kbd>←</kbd><kbd>→</kbd> steer</span><span><kbd>Space</kbd> surge</span><span><kbd>Esc</kbd> pause</span></div>
-    <div id="touch-controls" class="touch-controls" hidden><button id="left" aria-label="Steer left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 19v-6a5 5 0 0 0-5-5H6m4-4L6 8l4 4"/></svg></button><button id="boost">Surge</button><button id="right" aria-label="Steer right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19v-6a5 5 0 0 1 5-5h6m-4-4 4 4-4 4"/></svg></button></div>
-    <section id="overlay" class="overlay" hidden>
-      <div class="result-panel">
-        <h2 id="result-title">Paused</h2>
-        <p id="result-label" class="result-label"></p>
-        <p id="result-stats" class="result-stats"></p>
-        <figure id="run-record" class="run-record"><svg id="run-map" role="img" aria-labelledby="map-caption" preserveAspectRatio="xMidYMid meet"></svg><figcaption id="map-caption">No suns caught this run</figcaption></figure>
-        <p id="result-note" class="result-note">Your orbit is right where you left it.</p>
-        <div class="result-actions">
-          <button id="resume" class="primary" hidden>Resume flight</button>
-          <button id="restart" class="primary">Fly again</button>
-          <button id="share" class="quiet-button" hidden>Share this run</button>
-          <button id="back" class="quiet-button">Back to the title screen</button>
+    <section id="title" aria-labelledby="name">
+      <h1 id="name"><span>Solar</span> <span>Drift</span></h1>
+      <div id="pitch">
+        <p id="premise">Loop your wake around suns to catch them. When the run ends, the game flies the lines you didn’t take, from the exact spot where you could have.</p>
+        <div class="choices">
+          <button id="fly" class="main" type="button">Fly today’s sky</button>
+          <button id="takeover" class="plain" type="button">Take over this flight</button>
+          <button id="fly-other" class="plain" type="button">Fly a random sky</button>
         </div>
+        <p id="title-note"></p>
       </div>
     </section>
-    <dialog id="guide" aria-labelledby="guide-title">
-      <form method="dialog"><button class="close-guide" aria-label="Close instructions">×</button></form>
-      <h2 id="guide-title">How to fly</h2>
-      <div class="guide-orbit" aria-hidden="true"><svg viewBox="0 0 320 120"><path class="guide-wake" d="M70 96C40 76 52 30 112 22c70-9 140 4 150 34s-50 52-120 50c-44-1-74-14-80-36"/><circle cx="140" cy="62" r="7"/><circle cx="196" cy="58" r="5"/><path class="guide-ship" d="M62 70l14-9-2 11-11 7z"/></svg></div>
-      <ol><li><strong>Curve around a sun.</strong> Hold left or right, or drag on the flight area, to steer. You always move forward.</li><li><strong>Cross your own wake.</strong> The loop captures every sun inside it. Two suns in one loop earn four times the light.</li><li><strong>Keep going.</strong> Each sun adds 3 seconds. Capture again within 9 seconds to grow your chain, up to ×4.</li></ol>
-      <p class="guide-warning">Red bodies and the edges cost 5 seconds. Near misses recharge your surge. Hold Space or Surge for speed and wider orbits.</p>
-      <form method="dialog"><button class="primary">Got it</button></form>
-    </dialog>
+
+    <section id="hud" aria-label="Flight" hidden>
+      <p id="light"><strong id="light-value">0</strong><span> light</span></p>
+      <p id="against"></p>
+      <p id="seconds"><strong id="seconds-value">60</strong><span> seconds</span></p>
+      <p id="chain" hidden></p>
+      <div id="sky-state"><p id="sky-name"></p><ul id="pips" aria-label="Suns left"></ul></div>
+    </section>
+
+    <section id="brief" hidden aria-live="polite">
+      <h2 id="brief-name"></h2>
+      <p id="brief-rule"></p>
+      <p id="brief-keys"></p>
+    </section>
+
+    <p id="say" role="status" aria-live="polite"></p>
+
+    <div id="pads" hidden>
+      <button id="pad-left" type="button" aria-label="Turn left"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M34 38V26A11 11 0 0 0 12 26v2M5 21l7 8 8-7" /></svg></button>
+      <button id="pad-surge" type="button">Surge</button>
+      <button id="pad-right" type="button" aria-label="Turn right"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 38V26a11 11 0 0 1 22 0v2M43 21l-7 8-8-7" /></svg></button>
+    </div>
+
+    <section id="draft" aria-labelledby="draft-name" hidden>
+      <header><h2 id="draft-name"></h2><p id="draft-tally"></p></header>
+      <div id="offers"></div>
+      <button id="skip" class="plain" type="button">Take nothing and fly on</button>
+    </section>
+
+    <section id="paused" aria-labelledby="paused-name" hidden>
+      <h2 id="paused-name">Paused</h2>
+      <p>Your line is where you left it.</p>
+      <div class="choices"><button id="resume" class="main" type="button">Resume</button><button id="quit" class="plain" type="button">End this run</button></div>
+    </section>
+
+    <section id="result" aria-labelledby="total" hidden>
+      <div id="tally">
+        <h2 id="total"></h2>
+        <p id="verdict"></p>
+        <p id="carried"></p>
+        <div class="choices">
+          <button id="again" class="main" type="button">Fly it again</button>
+          <button id="share" class="plain" type="button">Share this run</button>
+          <button id="watch" class="plain" type="button">Watch it back</button>
+          <button id="save" class="plain" type="button">Save the plates</button>
+          <button id="home" class="plain" type="button">Back to the start</button>
+        </div>
+      </div>
+      <figure>
+        <canvas id="plate" role="img"></canvas>
+        <figcaption>
+          <h3 id="missed-name"></h3>
+          <p id="missed"></p>
+          <div class="choices"><button id="branch" class="main" type="button">Take over from here</button><button id="show-line" class="plain" type="button">Watch the better line</button></div>
+        </figcaption>
+        <div id="strip" role="group" aria-label="Systems flown"></div>
+      </figure>
+    </section>
+
+    <section id="watching" aria-label="Replay" hidden>
+      <p id="watch-note"></p>
+      <div id="track"><input id="seek" type="range" min="0" value="0" step="1" aria-label="Position in the replay" /><div id="ticks" aria-hidden="true"></div></div>
+      <div id="transport">
+        <button id="play" type="button">Pause</button>
+        <button id="rate" type="button" aria-label="Playback speed">1x</button>
+        <button id="stop" type="button">Leave</button>
+        <button id="take" class="main" type="button">Take over</button>
+      </div>
+    </section>
   </main>
-  <footer id="footer"><span>Made by Fortune. Sound stays off until you turn it on.</span></footer>
+
+  <dialog id="guide" aria-labelledby="guide-name">
+    <form method="dialog"><button type="submit">Close</button></form>
+    <h2 id="guide-name">How to fly</h2>
+    <p>You’re always moving. Steer with the left and right arrow keys or A and D, by dragging where you want to go, or with the pads on a phone. Hold Space for surge, which is faster and turns wider.</p>
+    <p>Your wake is plasma. It starts blue-white and cools to red over eight seconds, then it’s gone. Cross it while it still glows and the loop closes. Every sun inside is caught.</p>
+    <h3>What a loop pays</h3>
+    <p class="formula">light = (light of the suns times how many, plus area ÷ 100) times roundness times chain</p>
+    <p>Two suns in one loop pay four times what one does. Roundness is 4πA ÷ P², which is 100% for a circle. Each loop in a row adds a quarter to the chain, up to triple. An empty loop or a crash resets it.</p>
+    <h3>The clock</h3>
+    <p>You start with 60 seconds, shown as the ring around the system. Each sun gives back three. Touching a sun costs five and your wake. Skimming close to one refills your surge.</p>
+    <h3>Upgrades</h3>
+    <p>Three suns in each system carry an upgrade, named beside them. When the sky is clear you can keep one from the suns you caught. If a sun is lost, so is its offer.</p>
+    <h3>The line you missed</h3>
+    <p>A run is stored as the inputs you gave it, and the same inputs always fly the same run. So when a system ends, the game goes back to each moment you started a new line, copies that exact state, and flies up to 16 other lines from it with the controls you have. A line only counts if it makes more light than you did in the same seconds, with at least as many suns.</p>
+    <p>The best one is then flown eight more times with shaky hands: a tenth of a second late, 15% off, on a keyboard. That number tells you whether it was a line for a person or only for a machine. You can watch it, or take over from the moment it starts.</p>
+    <h3>Six systems</h3>
+    <dl id="almanac"></dl>
+    <h3>What’s real here</h3>
+    <p>Gravity is Newton’s inverse square law, with pull proportional to mass, stepped 120 times a second. The black hole uses the Paczyński and Wiita correction, which puts the last stable orbit where relativity does. Star colours come from Planck’s law and the CIE eye response. The bent sky around the hole is traced along light paths in Schwarzschild’s metric.</p>
+    <p>Distances aren’t real. Stars this close together would merge, and I’ve squeezed their sizes and brightness so a small red dwarf and a large blue star can share a screen.</p>
+  </dialog>
+
+  <noscript><p id="unsupported">Solar Drift needs JavaScript and WebGL2.</p></noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -2,28 +2,27 @@
 
 All notable changes to Solar Drift are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses semantic versioning.
 
-## [Unreleased]
+## [2.0.0] - Unreleased
+
+A new game on the old idea.
 
 ### Added
 
-- A title-screen lesson flight: the real simulation, steered by a seeded pilot, loops and catches suns under a three-step caption.
-- Capture sparks and shock rings, a short shake on hits, and a score pulse on each catch.
-- A run map on the result screen, a "new personal best" call-out, and a share button.
-- Open Graph image, touch icon and an updated web manifest.
-- The arena walls double as meters. The top wall is the clock, with the seconds riding its end, and the bottom wall fills with surge.
-- A faint preview of the loop the ship is about to close, with the suns inside it brightened.
-- Captured suns flare and send light streaming to the score, the closed loop flashes gold, and hits tint the screen edges red.
+- Real gravity, and six systems with their own physics: a cluster, a binary, comets, a pulsar, a red giant and a black hole.
+- A search that flies the lines you didn't take from the exact moments you could have, tests the best with shaky hands, and lets you watch it or take over.
+- Replays stored as inputs, shareable as links, with scrubbing and take-over from any moment.
+- One shared sky a day, a ghost of your best run or the autopilot, and twelve upgrades with a price each.
+- A WebGL2 renderer with star surfaces, a plasma wake that cools as it ages, traced lensing and restrained bloom.
+- A score in which each caught sun becomes a voice.
 
 ### Changed
 
-- Sound now starts off and stays off until the player turns it on.
-- Raised low-contrast small text to meet WCAG AA.
-- Redesigned the interface around the playfield. The title, HUD, pause and result screens drop the monospace capital labels for sentence-case text, the score reads as a number with its unit, and the result screen leads with the light collected followed by one line of run details.
-- Pausing dims the flight instead of hiding it, and the first-flight hints step aside after the second capture.
+- Loops pay for roundness and area as well as suns. Old scores aren't comparable and stay under their old key.
+- A `?seed=` link still opens a sky, but the sky for a given number is different.
 
 ### Removed
 
-- Leftover Snake-era favicon, social preview and gameplay image.
+- The single arena, its red bodies and walls, and the Canvas 2D renderer.
 
 ## [1.0.0] - 2026-07-21
 

@@ -1,8 +1,8 @@
 {
   "name": "solar-drift",
   "private": true,
-  "version": "1.0.0",
-  "description": "An orbital arcade game. Draw a loop, cross your wake, capture the suns inside.",
+  "version": "2.0.0",
+  "description": "A flying game with real gravity that shows you the line you missed.",
   "license": "MIT",
   "engines": {
     "node": ">=20.19"
@@ -15,12 +15,14 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run test && npm run build"
+    "check": "npm run typecheck && npm run test && npm run build",
+    "test:browser": "node scripts/browser.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "playwright": "^1.66.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5",
+    "vite": "^8.3.7",
     "vitest": "^5.0.5"
   }
 }

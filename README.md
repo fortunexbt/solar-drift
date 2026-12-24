@@ -4,6 +4,8 @@ You fly a ship that never stops, through real gravity. Loop your wake around a s
 
 **Play it: [solar-drift-zeta.vercel.app](https://solar-drift-zeta.vercel.app/)** (also on [GitHub Pages](https://fortunexbt.github.io/solar-drift/))
 
+**Zero dependencies.** The game is TypeScript on the browser's own WebGL2 and Web Audio: no packages and no game engine. TypeScript, Vite, Vitest and Playwright build and test it, and none of them ship.
+
 ![The title screen. A sun lights the words Solar Drift, and a fan of possible flight paths leaves one ship.](./docs/images/title.webp)
 
 ## The line you missed

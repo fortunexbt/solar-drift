@@ -224,7 +224,7 @@ function labelFork(): void {
   // Each label hangs off its own line on the side away from the name.
   const label = (path: number[], side: 'above' | 'below', light: number, small: string, k: number): void => {
     let at = { x: path[0] ?? 0, y: path[1] ?? 0 }
-    for (let i = 2; i < path.length; i += 2) { const q = { x: path[i], y: path[i + 1] }, d = side === 'above' ? -1 : 1; if (q.x + d * q.y > at.x + d * at.y) at = q }
+    for (let i = 2; i < path.length; i += 2) { const q = { x: path[i], y: path[i + 1] }, d = side === 'above' ? -1 : 2; if (q.x + d * q.y > at.x + d * at.y) at = q }
     pop(at, num(light), small, css(k)); Object.assign(marks[marks.length - 1], { life: title.linger, rise: 0, side }); marks[marks.length - 1].el.classList.add('hung')
   }
   label(best.path, 'above', f.theirs, `${suns(f.theirSuns)}, from the same spot`, 9000)
@@ -420,7 +420,7 @@ function openWatch(seed: number, log: readonly number[], at: number, back: Watch
   mode = 'watch'; paused = false; after = null; clearMarks(); score.begin()
   ghost = original === encode(seed, log) ? null : new Ghost(seed, 'the first flight', original)
   const seek = $<HTMLInputElement>('seek'); seek.max = String(log.length)
-  $('watch-note').textContent = note; $('play').textContent = 'Pause'; $('rate').textContent = '1×'
+  $('watch-note').textContent = note; $('play').textContent = 'Pause'; $('rate').textContent = '1x'
   const top = Math.max(1, ...watch.forks.map(f => f.gain))
   $('ticks').replaceChildren(...(ghost ? [] : watch.forks).map(f => { const i = document.createElement('i'); i.style.left = `${100 * f.at / log.length}%`; i.style.height = `${4 + 34 * Math.sqrt(f.gain / top)}px`; return i }))
   seekTo(at); layoutFor()
@@ -458,7 +458,7 @@ function updateHud(force = false): void {
   hudAt = now
   const s = String(Math.ceil(run.clock)); if ($('seconds-value').textContent !== s) $('seconds-value').textContent = s
   document.body.classList.toggle('urgent', run.clock <= 10 && run.phase === 'flying')
-  $('chain').hidden = run.chain < 2; $('chain').textContent = `Chain of ${run.chain}, pays ${(1 + (run.chain - 1) * .25).toFixed(2).replace(/0$/, '')}×`
+  $('chain').hidden = run.chain < 2; $('chain').textContent = `Chain of ${run.chain}, pays ${(1 + (run.chain - 1) * .25).toFixed(2).replace(/0$/, '')} times`
   const theirs = ghost?.light(run.depth, run.time) ?? null
   $('against').textContent = theirs === null || (!theirs && !run.light) ? '' : run.light >= theirs ? `${num(run.light - theirs)} ahead of ${ghost!.name}` : `${num(theirs - run.light)} behind ${ghost!.name}`
   if (mode === 'watch') { const seek = $<HTMLInputElement>('seek'); if (document.activeElement !== seek || watch.playing) seek.value = String(watch.at); seek.setAttribute('aria-valuetext', clock(run.total)); $('take').textContent = `Take over from ${clock(run.total)}` }
@@ -582,7 +582,7 @@ click('skip', () => nextSystem(SKIP))
 click('pause', () => setPaused(true)); click('resume', () => setPaused(false))
 click('quit', () => { paused = false; if (run.light) { analysis.study(run); finish() } else openTitle() })
 click('play', () => { if (watch.at >= watch.log.length) seekTo(0); watch.playing = !watch.playing; $('play').textContent = watch.playing ? 'Pause' : 'Play' })
-click('rate', () => { watch.rate = watch.rate >= 4 ? 1 : watch.rate * 2; $('rate').textContent = `${watch.rate}×` })
+click('rate', () => { watch.rate = watch.rate >= 4 ? 1 : watch.rate * 2; $('rate').textContent = `${watch.rate}x` })
 click('stop', leaveWatch)
 click('take', () => { const w = watch; if (w.back === 'result' && w.result) run = w.result; takeOver({ seed: w.seed, log: w.log }, w.at, w.original) })
 $('seek').addEventListener('input', () => { watch.playing = false; $('play').textContent = 'Play'; seekTo(Number($<HTMLInputElement>('seek').value)) })

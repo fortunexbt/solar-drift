@@ -1,5 +1,5 @@
 /* Every colour here is a black body. portable.test.ts checks these values against Planck's law. */
-@font-face { font-family: 'Drift Title'; src: url('./fonts/drift-title.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Drift Title'; src: url('./fonts/drift-title.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'Drift Text'; src: url('./fonts/drift-text.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-display: swap; }
 :root {
   --k1900: #ff8700; --k2700: #ffae59; --k3400: #ffc586; --k5800: #fff2eb; --k9000: #d6dfff; --k12000: #c0d1ff;
